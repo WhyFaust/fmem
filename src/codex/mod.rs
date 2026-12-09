@@ -797,15 +797,17 @@ mod tests {
             "hook_event_name":"UserPromptSubmit","cwd":cwd,"session_id":session,
             "turn_id":turn,"transcript_path":transcript,"permission_mode":"default"
         });
-        let write_transcript = |mode: &str, source: Value| {
+        let write_transcript = |mode: &str, context_mode: Option<&str>, source: Value| {
+            let mut context = json!({"turn_id":turn,"cwd":cwd});
+            if let Some(mode) = context_mode {
+                context["collaboration_mode"] = json!({"mode":mode});
+            }
             let rows = [
                 json!({"type":"session_meta","payload":{"id":session,"source":source}}),
                 json!({"type":"event_msg","payload":{
                     "type":"task_started","turn_id":turn,"collaboration_mode_kind":mode
                 }}),
-                json!({"type":"turn_context","payload":{
-                    "turn_id":turn,"cwd":cwd,"collaboration_mode":{"mode":mode}
-                }}),
+                json!({"type":"turn_context","payload":context}),
             ];
             let body = rows.map(|row| format!("{row}\n")).concat();
             fs::write(&transcript, body).unwrap();
@@ -815,10 +817,15 @@ mod tests {
                 .unwrap()
                 .is_some()
         };
-        write_transcript("default", json!("vscode"));
+        write_transcript("default", Some("default"), json!("vscode"));
         assert!(!allowed(&base));
         store.setup(&vault, &cwd, "worker", None).unwrap();
         assert!(allowed(&base));
+        write_transcript("default", None, json!("vscode"));
+        assert!(allowed(&base));
+        write_transcript("default", Some("unknown"), json!("vscode"));
+        assert!(!allowed(&base));
+        write_transcript("default", Some("default"), json!("vscode"));
 
         let mut invalid = base.clone();
         invalid["agent_id"] = json!("child");
@@ -832,9 +839,13 @@ mod tests {
         assert!(!allowed(&invalid));
         invalid = base.clone();
         invalid["mode"] = json!("default");
-        write_transcript("plan", json!("vscode"));
+        write_transcript("plan", Some("plan"), json!("vscode"));
         assert!(!allowed(&invalid));
-        write_transcript("default", json!({"subagent":{"thread_spawn":{}}}));
+        write_transcript(
+            "default",
+            Some("default"),
+            json!({"subagent":{"thread_spawn":{}}}),
+        );
         assert!(!allowed(&base));
         fs::remove_file(transcript).unwrap();
         assert!(!allowed(&invalid));
