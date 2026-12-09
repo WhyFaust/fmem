@@ -237,7 +237,10 @@ fn latest_turn(
                         return None;
                     }
                 }
-                let mode = Mode::read(&data["collaboration_mode"]["mode"])?;
+                let mode = match data.get("collaboration_mode") {
+                    Some(mode) => Mode::read(&mode["mode"])?,
+                    None => active.mode,
+                };
                 if mode == Mode::Plan {
                     active.mode = mode;
                 }
