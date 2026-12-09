@@ -80,6 +80,8 @@ pub struct SearchHit {
 
 #[derive(Debug, Serialize)]
 pub struct SearchResponse {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
     pub hits: Vec<SearchHit>,
     pub semantic_unavailable: Option<String>,
 }
@@ -252,11 +254,7 @@ impl Store {
             SearchMode::Semantic => semantic,
             SearchMode::Lexical => lexical,
         };
-        let scope = if binding.shared {
-            "shared"
-        } else {
-            &binding.project
-        };
+        let scope = if binding.shared { "shared" } else { "project" };
         let hits = ranked
             .into_iter()
             .take(limit)
@@ -283,6 +281,7 @@ impl Store {
             })
             .collect::<Result<Vec<_>>>()?;
         Ok(SearchResponse {
+            project: (!binding.shared).then(|| binding.project.clone()),
             hits,
             semantic_unavailable,
         })

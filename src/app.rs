@@ -160,11 +160,10 @@ impl App {
         self.check_binding()?;
         let binding = self.selected(scope)?;
         let mut record = self.store.get(&binding, id)?;
-        record["scope"] = json!(if binding.shared {
-            "shared"
-        } else {
-            &binding.project
-        });
+        record["scope"] = json!(scope);
+        if !binding.shared {
+            record["project"] = json!(binding.project);
+        }
         if let Some(limit) = history {
             record["history"] = self.store.history(&binding, id, limit)?;
         }

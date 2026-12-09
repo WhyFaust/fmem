@@ -120,7 +120,7 @@ fn tools(read_only: bool) -> Vec<Tool> {
                 "max_bytes":{"type":"integer","minimum":2000,"maximum":64000,"default":12000},
                 "mode":{"type":"string","enum":["lexical","semantic","hybrid"],"default":"hybrid"}
             }}), true),
-        tool("memory_read", "Read an active memory record by its ID. Use scope shared only for explicitly shared preferences. Optional history returns prior revisions and differences.",
+        tool("memory_read", "Read an active record using its id and scope from memory_context. Optional history returns prior revisions and differences.",
             json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{
                 "id":{"type":"string","pattern":"^[0-9a-f]{64}$"},
                 "scope":{"type":"string","enum":["project","shared"],"default":"project"},

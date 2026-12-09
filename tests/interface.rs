@@ -13,6 +13,9 @@ use tempfile::TempDir;
 struct Fixture(TempDir);
 impl Fixture {
     fn new() -> Self {
+        Self::for_project("example")
+    }
+    fn for_project(project: &str) -> Self {
         let temp = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
         fs::create_dir_all(temp.path().join("vault/.obsidian")).unwrap();
         fs::create_dir(temp.path().join("project")).unwrap();
@@ -23,7 +26,7 @@ impl Fixture {
                 "--vault",
                 result.0.path().join("vault").to_str().unwrap(),
                 "--project",
-                "example",
+                project,
             ],
             None,
         );
@@ -99,7 +102,15 @@ fn cli_retries_and_context_keep_preferences_and_sources() {
     assert!(context.to_string().len() <= 2000);
     let hit = &context["matches"][0];
     assert!(hit["source"].as_str().is_some());
-    let record = fixture.ok(&["read", hit["id"].as_str().unwrap()], None);
+    let record = fixture.ok(
+        &[
+            "read",
+            hit["id"].as_str().unwrap(),
+            "--scope",
+            hit["scope"].as_str().unwrap(),
+        ],
+        None,
+    );
     assert!(record["body"].as_str().unwrap().contains("SQLite"));
     let denied = fixture.run(&["--read-only", "commit"], Some(&batch()));
     assert!(!denied.status.success());
@@ -172,12 +183,14 @@ impl Drop for Client {
 
 #[test]
 fn mcp_round_trip_and_read_only_boundary() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::for_project("shared");
+    let mut records = batch();
+    records["operations"][0]["scope"] = json!("shared");
     let mut client = Client::new(&fixture, false);
     let write = client.request(
         2,
         "tools/call",
-        json!({"name":"memory_commit","arguments":batch()}),
+        json!({"name":"memory_commit","arguments":records}),
     );
     assert_eq!(
         write["result"]["structuredContent"]["receipts"][0]["status"], "persisted",
@@ -188,13 +201,29 @@ fn mcp_round_trip_and_read_only_boundary() {
         "tools/call",
         json!({"name":"memory_context","arguments":{"query":"результаты","mode":"lexical"}}),
     );
-    assert!(
-        !context["result"]["structuredContent"]["matches"]
-            .as_array()
-            .unwrap()
-            .is_empty(),
-        "{context}"
-    );
+    let result = &context["result"]["structuredContent"];
+    for (request, key, scope, index) in [
+        (4, "matches", "project", 1),
+        (5, "preferences", "shared", 0),
+    ] {
+        let hit = &result[key][0];
+        let read = client.request(
+            request,
+            "tools/call",
+            json!({"name":"memory_read","arguments":{"id":hit["id"],"scope":hit["scope"]}}),
+        );
+        let record = &read["result"]["structuredContent"];
+        assert_eq!(
+            record["body"], records["operations"][index]["candidate"]["body"],
+            "{read}"
+        );
+        assert_eq!(hit["scope"], scope);
+        assert_eq!(record["scope"], hit["scope"]);
+        assert_eq!(
+            record.get("project"),
+            (scope == "project").then_some(&result["project"])
+        );
+    }
     drop(client);
     let mut client = Client::new(&fixture, true);
     let available = client.request(4, "tools/list", json!({}));
