@@ -263,17 +263,32 @@ fn ambiguous_record_directories_fail_closed_without_changing_either_note() {
     let duplicate = path.with_file_name("Другой вариант.md");
     let raw = fs::read(&path).unwrap();
     fs::write(&duplicate, &raw).unwrap();
-    assert!(store::record(&f.root(), id(&saved))
-        .unwrap_err()
-        .contains("multiple Markdown"));
-    assert!(f.store.get(&f.binding, id(&saved)).is_err());
-    assert!(f.store.search(&f.binding, "heliotrope", 5).is_err());
+    let diagnostic = format!(
+        "Memory record directory Records/{} contains multiple Markdown files",
+        id(&saved)
+    );
+    assert_eq!(
+        store::record(&f.root(), id(&saved)).unwrap_err(),
+        diagnostic
+    );
+    assert_eq!(f.store.get(&f.binding, id(&saved)).unwrap_err(), diagnostic);
+    assert_eq!(
+        f.store
+            .search(&f.binding, "unrelated query", 5)
+            .unwrap_err(),
+        diagnostic
+    );
     assert!(f.store.inbox(&f.binding).is_err());
     assert!(f.store.approve(&f.binding, id(&saved)).is_err());
     assert!(f.store.forget(&f.binding, id(&saved)).is_err());
     assert!(store::tombstone_ids(&f.root()).unwrap().is_empty());
     assert_eq!(fs::read(path).unwrap(), raw);
-    assert_eq!(fs::read(duplicate).unwrap(), raw);
+    assert_eq!(fs::read(&duplicate).unwrap(), raw);
+    fs::remove_file(duplicate).unwrap();
+    assert_eq!(
+        f.store.search(&f.binding, "heliotrope", 5).unwrap(),
+        json!([saved])
+    );
 }
 
 #[test]

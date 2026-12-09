@@ -78,6 +78,14 @@ pub struct SearchHit {
     pub score: f64,
 }
 
+pub const CONTEXT_PREFERENCE_LIMIT: usize = 8;
+
+/// Keep the public result limit separate from bounded context deduplication headroom.
+pub struct SearchLimit {
+    pub requested: usize,
+    pub reserved: usize,
+}
+
 #[derive(Debug, Serialize)]
 pub struct SearchResponse {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -201,7 +209,30 @@ impl Store {
         kind: Option<&str>,
         embeddings: Option<&mut Embeddings>,
     ) -> Result<SearchResponse> {
-        validate(query, limit, kind)?;
+        self.search_with_headroom(
+            binding,
+            query,
+            SearchLimit {
+                requested: limit,
+                reserved: 0,
+            },
+            mode,
+            kind,
+            embeddings,
+        )
+    }
+
+    pub fn search_with_headroom(
+        &self,
+        binding: &Binding,
+        query: &str,
+        limit: SearchLimit,
+        mode: SearchMode,
+        kind: Option<&str>,
+        embeddings: Option<&mut Embeddings>,
+    ) -> Result<SearchResponse> {
+        validate(query, limit.requested, kind)?;
+        let limit = limit.requested + limit.reserved.min(CONTEXT_PREFERENCE_LIMIT);
         let lexical_query = LexicalQuery::new(query);
         let mut semantic_unavailable = None;
         let vector = if mode == SearchMode::Lexical || query.trim().is_empty() {

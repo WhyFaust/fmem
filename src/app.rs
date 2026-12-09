@@ -2,7 +2,7 @@ use fmem::{
     embeddings::Embeddings,
     memory::{shared, Binding, Store},
     operations,
-    search::SearchMode,
+    search::{SearchLimit, SearchMode, CONTEXT_PREFERENCE_LIMIT},
     Result,
 };
 use serde_json::{json, Value};
@@ -77,10 +77,30 @@ impl App {
         scope: &str,
         kind: Option<&str>,
     ) -> Result<Value> {
+        self.search_with_headroom(
+            query,
+            SearchLimit {
+                requested: limit,
+                reserved: 0,
+            },
+            mode,
+            scope,
+            kind,
+        )
+    }
+
+    fn search_with_headroom(
+        &mut self,
+        query: &str,
+        limit: SearchLimit,
+        mode: SearchMode,
+        scope: &str,
+        kind: Option<&str>,
+    ) -> Result<Value> {
         self.check_binding()?;
         let binding = self.selected(scope)?;
         self.load_model(mode);
-        let response = self.store.search_compact(
+        let response = self.store.search_with_headroom(
             &binding,
             query,
             limit,
@@ -115,9 +135,28 @@ impl App {
             if scope == "shared" && !has_shared {
                 continue;
             }
-            let pref = self.search("", 8, SearchMode::Lexical, scope, Some("preference"))?;
-            preferences.extend(pref["hits"].as_array().into_iter().flatten().cloned());
-            let found = self.search(query, limit, mode, scope, None)?;
+            let pref = self.search(
+                "",
+                CONTEXT_PREFERENCE_LIMIT,
+                SearchMode::Lexical,
+                scope,
+                Some("preference"),
+            )?;
+            let scope_preferences = pref["hits"]
+                .as_array()
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            preferences.extend(scope_preferences.iter().cloned());
+            let found = self.search_with_headroom(
+                query,
+                SearchLimit {
+                    requested: limit,
+                    reserved: scope_preferences.len(),
+                },
+                mode,
+                scope,
+                None,
+            )?;
             hits.extend(found["hits"].as_array().into_iter().flatten().cloned());
             if let Some(warning) = found["semantic_unavailable"].as_str() {
                 if !warnings.iter().any(|v: &String| v == warning) {

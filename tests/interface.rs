@@ -76,6 +76,27 @@ fn batch() -> Value {
 }
 
 #[test]
+fn context_limit_keeps_a_match_after_removing_a_pinned_preference() {
+    let fixture = Fixture::new();
+    let mut records = batch();
+    records["operations"][0]["candidate"]["title"] = json!("Hedgehog hedgehog");
+    records["operations"][0]["candidate"]["body"] = json!("Hedgehog hedgehog hedgehog.");
+    records["operations"][1]["candidate"]["body"] = json!("Archive the hedgehog counter.");
+    fixture.ok(&["commit"], Some(&records));
+    let search = fixture.ok(&["search", "hedgehog", "--mode", "lexical"], None);
+    assert_eq!(search["hits"][0]["kind"], "preference");
+    for limit in ["1", "50"] {
+        let context = fixture.ok(
+            &["context", "hedgehog", "--limit", limit, "--mode", "lexical"],
+            None,
+        );
+        assert_eq!(context["preferences"][0]["id"], search["hits"][0]["id"]);
+        assert_eq!(context["matches"].as_array().unwrap().len(), 1);
+        assert_eq!(context["matches"][0]["id"], search["hits"][1]["id"]);
+    }
+}
+
+#[test]
 fn cli_retries_and_context_keep_preferences_and_sources() {
     let fixture = Fixture::new();
     let first = fixture.ok(&["commit"], Some(&batch()));
