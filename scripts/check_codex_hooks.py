@@ -343,6 +343,14 @@ def list_hooks(server: AppServer, workspace: Path, deadline: float) -> list[dict
         and all(hook["pluginId"] == PLUGIN and hook["enabled"] for hook in hooks),
         "Codex не обнаружил ожидаемые хуки установленного fmem",
     )
+    require(
+        not any(
+            warning.startswith("clamping Interrupt hook timeout")
+            for group in groups
+            for warning in group["warnings"]
+        ),
+        "Codex принудительно ограничил таймаут Interrupt",
+    )
     prompts = [hook for hook in hooks if hook["eventName"] == "userPromptSubmit"]
     require(len(prompts) == 2 and {hook.get("async") for hook in prompts} == {False, True},
             "Codex должен обнаружить отдельные синхронный recall и асинхронный worker")
