@@ -11,6 +11,9 @@ PLUGIN_FILES = (
     "hooks/hooks.json",
     "hooks/memory.ps1",
     "hooks/memory.sh",
+    "hooks/runtime-unavailable.json",
+    "launchers/fmem.ps1",
+    "launchers/fmem.sh",
 )
 
 

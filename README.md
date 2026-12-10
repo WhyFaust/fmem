@@ -4,39 +4,48 @@
 те же записи в Obsidian. Заметки хранятся в Markdown, поисковый индекс
 можно построить заново. fmem работает локально и не требует fstack.
 
-[Установить](#быстрый-старт) · [Обновить](#обновление-из-архива) ·
+[Установить](#быстрый-старт) · [Обновить](#обновление) ·
 [Как работает память](#автопамять) · [Руководство](docs/usage.md)
 
 ## Быстрый старт
 
-Скачай [архив своей платформы](https://github.com/WhyFaust/fmem/releases)
-и распакуй целиком. Поддерживаются Windows x64, Linux x64 и macOS Intel/Apple Silicon.
-Подставь путь к существующему vault и папке проекта.
+Добавь Git-маркетплейс и установи плагин в том профиле Codex, где работаешь:
 
-### Windows
-
-```powershell
-& 'C:\Tools\fmem\fmem.exe' --project-dir 'C:\Projects\example' init --vault 'D:\Notes' --project example
-& 'C:\Tools\fmem\fmem.exe' codex install --package 'C:\Tools\fmem'
+```sh
+codex plugin marketplace add WhyFaust/fmem --ref main
+codex plugin add fmem@fmem
 ```
 
-### Linux и macOS
+Проверь и подтверди доверие к хукам в Codex, затем открой новый чат в папке
+проекта. При первом запуске нужный бинарник загружается из GitHub Releases
+и сверяется по SHA-256. Rust, Python и загрузка модели для этого не нужны.
+Поддерживаются Windows x64, Linux x64 и macOS Intel/Apple Silicon.
 
-```bash
-/opt/fmem/fmem --project-dir /work/example init --vault /notes/vault --project example
-/opt/fmem/fmem codex install --package /opt/fmem
+fmem использует существующую привязку или сам выбирает единственный подходящий
+vault Obsidian. Если он не определился, см. [подключение vault](docs/usage.md#сборка-и-первый-запуск).
+Без сети можно [установить из ZIP](docs/usage.md#установка-из-zip).
+
+### Обновление
+
+После публикации нового выпуска обнови каталог и установленный снимок:
+
+```sh
+codex plugin marketplace upgrade fmem
+codex plugin add fmem@fmem
 ```
 
-Подтверди доверие хукам в Codex и открой новый чат в папке проекта.
-`fmem --project-dir PATH status` покажет проект, vault и режим. Для проверки
-поиска попробуй `fmem --project-dir PATH context "запрос"` по известной записи.
+Открой новый чат. Если Codex попросит, подтверди обновлённые хуки.
+Повторять `init` не нужно.
 
-### Обновление из архива
+Для перехода с ZIP сохрани старую папку и выполни в том же профиле:
 
-Распакуй новый архив отдельно. В том же профиле Codex выполни
-`codex plugin marketplace remove fmem --json`, затем запусти `fmem codex install`
-из нового каталога. Подтверди изменившиеся хуки. Повторять `init` не нужно:
-vault и состояние fmem не меняются. Для отката зарегистрируй старый каталог так же.
+```sh
+codex plugin marketplace remove fmem
+codex plugin marketplace add WhyFaust/fmem --ref main
+codex plugin add fmem@fmem
+```
+
+Замена источника не удаляет vault или состояние памяти.
 
 ## Автопамять
 

@@ -31,7 +31,7 @@ STAGE = re.compile(
     rf"({QUOTED} --state-dir {QUOTED} --project-dir {QUOTED} "
     rf"codex stage --turn {GRANT.pattern} --file {QUOTED})"
 )
-EXPECTED_HOOKS = {"userPromptSubmit", "subagentStart", "postToolUse", "stop", "subagentStop", "interrupt"}
+EXPECTED_HOOKS = {"sessionStart", "userPromptSubmit", "subagentStart", "postToolUse", "stop", "subagentStop", "interrupt"}
 
 
 def require(condition: bool, message: str) -> None:
