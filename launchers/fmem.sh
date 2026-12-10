@@ -58,13 +58,24 @@ install_runtime() (
     fi
 )
 
+prepare_runtime() {
+    if is_runtime "$binary"; then
+        if [ "$binary" = "$root/fmem" ] ||
+            { observed=$("$binary" --version 2>/dev/null) && [ "$observed" = "fmem $version" ]; }; then
+            return
+        fi
+        rm -f -- "$binary"
+    fi
+    install_runtime
+}
+
 case "${1:-}" in
     --runtime-path)
         [ "$#" -eq 1 ] && is_runtime "$binary" || exit 1
         printf '%s\n' "$binary" ;;
     --prepare-runtime)
         [ "$#" -eq 1 ] || exit 1
-        is_runtime "$binary" || install_runtime
+        prepare_runtime
         printf '%s\n' "$binary" ;;
     *)
         is_runtime "$binary" || install_runtime

@@ -48,7 +48,8 @@ def check(codex, archive, root, source_ref=None):
         deadline = time.monotonic() + 30
         server.initialize(deadline)
         hooks = list_hooks(server, workspace, deadline)
-        require(all(hook["trustStatus"] == "untrusted" for hook in hooks),
+        require({"sessionStart", "userPromptSubmit", "stop"} <= {hook["eventName"] for hook in hooks}
+                and all(hook["trustStatus"] == "untrusted" for hook in hooks),
                 "Чистый профиль не должен заранее доверять хукам")
 
     version = json.loads((package / ".codex-plugin/plugin.json").read_bytes())["version"]
@@ -71,7 +72,9 @@ def check(codex, archive, root, source_ref=None):
         'name = url.rsplit("/", 1)[1]\n'
         f'assert name in ("SHA256SUMS", {json.dumps(archive.name)})\n'
         f'with pathlib.Path({json.dumps(str(recorded))}).open("a") as log: print(name, file=log)\n'
-        f'shutil.copyfile(pathlib.Path({json.dumps(str(artifacts))})/name, args[args.index("--output")+1])\n',
+        f'source = pathlib.Path({json.dumps(str(artifacts))})/name\n'
+        'if not source.is_file(): sys.exit(22)\n'
+        'shutil.copyfile(source, args[args.index("--output")+1])\n',
         encoding="utf-8",
     )
     runner.chmod(0o700)
@@ -84,20 +87,34 @@ def check(codex, archive, root, source_ref=None):
     vault_before = set(vault.rglob("*"))
     require(hook("UserPromptSubmit") == {} and not recorded.exists(),
             "Обычный хук не должен скачивать runtime")
+    cache = profile / "fmem/runtime" / version / "x86_64-unknown-linux-gnu" / "fmem"
+    require("дождитесь её выпуска" in hook("SessionStart").get("systemMessage", "") and not cache.exists(),
+            "Неопубликованный выпуск должен объяснить, что делать, не устанавливая бинарник")
     sums.write_text(f"{'0'*64}  {archive.name}\n", encoding="ascii")
     fail = hook("SessionStart")
-    cache = profile / "fmem/runtime" / version / "x86_64-unknown-linux-gnu" / "fmem"
     require("systemMessage" in fail and not cache.exists(), "Несовпадающий архив не должен установиться")
     sums.write_text(f"{expected}  {archive.name}\n", encoding="ascii")
     require(hook("SessionStart") == {}, "Исправный архив не установился")
     with ZipFile(archive) as packed:
         require(cache.read_bytes() == packed.read("fmem"), "Установлен не бинарник из проверенного ZIP")
     changed = recorded.read_text(encoding="utf-8").splitlines()
-    require(changed == ["SHA256SUMS", archive.name] * 2, f"Неверные загрузки: {changed}")
+    require(changed == ["SHA256SUMS"] + ["SHA256SUMS", archive.name] * 2, f"Неверные загрузки: {changed}")
     require(hook("SessionStart") == {} and recorded.read_text().splitlines() == changed,
             "Тёплый запуск повторно обратился к сети")
     require(set(vault.rglob("*")) == vault_before and not list(state.iterdir()),
             "Установка runtime не должна писать в память")
+    cache.write_text("#!/bin/sh\nprintf '%s\\n' 'fmem 0.1.0'\n", encoding="ascii")
+    sums.unlink()
+    require("systemMessage" in hook("SessionStart") and not cache.exists(),
+            "Повреждённый бинарник не должен оставаться доступным")
+    failed = recorded.read_text().splitlines()
+    require(hook("UserPromptSubmit") == {} and recorded.read_text().splitlines() == failed,
+            "После обнаруженной поломки рабочий хук не должен скачивать или выполнять бинарник")
+    sums.write_text(f"{expected}  {archive.name}\n", encoding="ascii")
+    require(hook("SessionStart") == {}, "Кэш не восстановился после появления источника")
+    with ZipFile(archive) as packed:
+        require(cache.read_bytes() == packed.read("fmem"), "Повреждённый бинарник не заменён")
+    changed = recorded.read_text().splitlines()
 
     call(cache, ["init", "--vault", str(vault), "--project", "fixture", "--mode", "auto"], workspace, env)
     candidate = staged_candidate("Артефакты прогонов")
@@ -108,7 +125,7 @@ def check(codex, archive, root, source_ref=None):
     context = result["hookSpecificOutput"]["additionalContext"]
     require(receipt["record_id"] in context and recorded.read_text().splitlines() == changed,
             "Установленный хук не прочитал тестовую память без сети")
-    print(f"Git marketplace: {version}; checksum rejection, cold and warm cache, lexical recall; no model")
+    print(f"Git marketplace: {version}; pending release, checksum rejection, cold, warm and repaired cache, lexical recall; no model")
 
 
 if __name__ == "__main__":

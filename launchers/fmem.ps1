@@ -73,8 +73,17 @@ if ($args.Count -eq 1 -and $args[0] -ceq '-RuntimePath') {
     if (Test-Runtime $binary) { $binary }
     return
 }
+$prepare = $args.Count -eq 1 -and $args[0] -ceq '-PrepareRuntime'
+if ($prepare -and $binary -ceq [IO.Path]::Combine($directory, 'fmem.exe') -and (Test-Runtime $binary)) {
+    $correct = $false
+    try {
+        $observed = & $binary --version 2>$null
+        $correct = $LASTEXITCODE -eq 0 -and $observed -ceq "fmem $version"
+    } catch {}
+    if (!$correct) { [IO.File]::Delete($binary) }
+}
 if (!(Test-Runtime $binary)) { Install-Runtime }
-if ($args.Count -eq 1 -and $args[0] -ceq '-PrepareRuntime') {
+if ($prepare) {
     $binary
     return
 }

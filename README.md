@@ -37,8 +37,14 @@ codex plugin add fmem@fmem
 Открой новый чат. Если Codex попросит, подтверди обновлённые хуки.
 Повторять `init` не нужно.
 
-Если ранее ставил fmem из ZIP, оставь старую папку для отката и сначала
-выполни `codex plugin marketplace remove fmem`, затем две команды выше.
+Для перехода с ZIP сохрани старую папку и выполни в том же профиле:
+
+```sh
+codex plugin marketplace remove fmem
+codex plugin marketplace add WhyFaust/fmem --ref main
+codex plugin add fmem@fmem
+```
+
 Замена источника не удаляет vault или состояние памяти.
 
 ## Автопамять
