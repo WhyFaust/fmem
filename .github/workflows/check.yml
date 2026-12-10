@@ -3,7 +3,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v0.*']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +23,7 @@ jobs:
       run:
         shell: bash
     env:
+      PYTHONIOENCODING: utf-8
       RUSTFLAGS: ${{ matrix.os == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
     steps:
       - uses: actions/checkout@v7.0.1
@@ -33,6 +33,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: rustup toolchain install 1.90.0 --profile minimal --component rustfmt,clippy
+      - name: Проверить версии и правила публикации
+        run: |
+          python -X utf8 scripts/release.py version
+          python -X utf8 -m unittest discover -s scripts -p 'test_release.py'
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --release --locked
@@ -52,11 +56,14 @@ jobs:
           FMEM_BINARY: ${{ matrix.binary }}
           FMEM_TARGET: ${{ matrix.target }}
         run: |
+          version="$(python scripts/release.py version)"
+          test "$("target/release/$FMEM_BINARY" --version | tr -d '\r')" = "fmem $version"
           mkdir -p dist
           cp "target/release/$FMEM_BINARY" dist/
           cp README.md LICENSE dist/
           python scripts/notices.py --output dist/THIRD_PARTY_NOTICES.txt
           python scripts/package.py "$FMEM_TARGET"
+          python -X utf8 scripts/release.py verify "fmem-$FMEM_TARGET.zip" "dist/$FMEM_BINARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: fmem-${{ matrix.target }}
@@ -64,19 +71,29 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v0.')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'WhyFaust/fmem'
     needs: build
     runs-on: ubuntu-22.04
+    concurrency:
+      group: fmem-release-main
+      queue: max
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@v8.0.2
         with:
+          pattern: fmem-*
           merge-multiple: true
           path: dist
       - name: Опубликовать проверенные архивы
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          FMEM_TAG: ${{ github.ref_name }}
-        run: gh release create "$FMEM_TAG" dist/*.zip --verify-tag --generate-notes
+        run: python scripts/release.py publish dist
