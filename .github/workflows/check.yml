@@ -64,6 +64,12 @@ jobs:
           python scripts/notices.py --output dist/THIRD_PARTY_NOTICES.txt
           python scripts/package.py "$FMEM_TARGET"
           python -X utf8 scripts/release.py verify "fmem-$FMEM_TARGET.zip" "dist/$FMEM_BINARY"
+      - name: Проверить установку из Git без модели
+        if: runner.os == 'Linux'
+        run: >-
+          python scripts/check_git_marketplace.py
+          --codex "$RUNNER_TEMP/fmem-codex/node_modules/.bin/codex"
+          --archive fmem-x86_64-unknown-linux-gnu.zip --scratch-dir "$RUNNER_TEMP"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: fmem-${{ matrix.target }}
