@@ -261,8 +261,35 @@ def fixture_environment(root: Path, profile: Path, state: Path) -> dict[str, str
     return env
 
 
+def seed_curated_catalog(profile: Path, env: dict[str, str]) -> None:
+    # Keep real local plugin discovery while making Codex's unrelated startup sync local.
+    catalog = profile / ".tmp" / "plugins"
+    manifest = catalog / ".agents" / "plugins" / "marketplace.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(encode({"name": "openai-curated", "plugins": []}), encoding="utf-8")
+    upstream = "https://github.com/openai/plugins.git"
+    local_url = catalog.as_uri()
+    (Path(env["HOME"]) / ".gitconfig").write_text(
+        f'[url "{local_url}"]\n    insteadOf = {upstream}\n',
+        encoding="utf-8",
+    )
+    for args in (
+        ["init", "--quiet"],
+        ["add", "."],
+        ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+         "commit", "--quiet", "-m", "Empty curated catalog"],
+    ):
+        subprocess.run(["git", *args], cwd=catalog, env=env, check=True, timeout=10)
+    resolved = subprocess.run(
+        ["git", "ls-remote", "--get-url", upstream],
+        cwd=catalog, env=env, check=True, capture_output=True, text=True, timeout=10,
+    )
+    require(resolved.stdout.strip() == local_url, "Git не выбрал временный локальный каталог Codex")
+
+
 def configure(profile: Path, env: dict[str, str], workspace: Path, state: Path, port: int) -> None:
     cache = env["XDG_CACHE_HOME"]
+    seed_curated_catalog(profile, env)
     (profile / "config.toml").write_text(
         f'''
 model = {encode(MODEL)}
@@ -618,7 +645,7 @@ def main() -> int:
         root = Path(temporary).resolve()
         try:
             check(args.fmem.resolve(strict=True), args.codex.resolve(strict=True), root)
-        except (RuntimeError, TimeoutError, OSError, ValueError, KeyError, AssertionError) as exc:
+        except (RuntimeError, TimeoutError, OSError, ValueError, KeyError, AssertionError, subprocess.SubprocessError) as exc:
             print("Проверка хуков Codex завершилась ошибкой: " + GRANT.sub("<grant>", str(exc)[:2200]), file=sys.stderr)
             for log in (root / "discovery.log", root / "codex.log"):
                 if log.is_file():
