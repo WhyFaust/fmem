@@ -19,6 +19,9 @@ use std::{
 };
 use unicode_casefold::UnicodeCaseFold;
 
+mod retrieval;
+pub use retrieval::{ScopeContext, SearchHit, SearchMode, SearchResponse};
+
 static STOP_WORDS: LazyLock<BTreeSet<&str>> = LazyLock::new(|| {
     concat!(
         "a an and are as at be been but by can could did do does for from had has have how i ",
@@ -58,41 +61,6 @@ const SCHEMA: &str = "
     INSERT INTO lexical(lexical,rank) VALUES('secure-delete',1);
     PRAGMA user_version=1;
 ";
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SearchMode {
-    Lexical,
-    Semantic,
-    Hybrid,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct SearchHit {
-    pub id: String,
-    pub source: String,
-    pub revision: String,
-    pub title: String,
-    pub kind: String,
-    pub scope: String,
-    pub snippet: String,
-    pub score: f64,
-}
-
-pub const CONTEXT_PREFERENCE_LIMIT: usize = 8;
-
-/// Keep the public result limit separate from bounded context deduplication headroom.
-pub struct SearchLimit {
-    pub requested: usize,
-    pub reserved: usize,
-}
-
-#[derive(Debug, Serialize)]
-pub struct SearchResponse {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub project: Option<String>,
-    pub hits: Vec<SearchHit>,
-    pub semantic_unavailable: Option<String>,
-}
 
 #[derive(Debug, Default, Serialize)]
 pub struct IndexReport {
@@ -180,16 +148,13 @@ impl Store {
         };
         let mut index = SearchIndex::open(&self.state, &root, vault, false)?;
         index.refresh(self, &root, Refresh::Incremental, !fill)?;
-        let mut ranked = if let Some(vector) = vector {
-            let candidates = (4 * limit).max(32);
-            let lexical = index.lexical(&query, candidates, None)?;
-            let semantic = index.semantic(vector, candidates, None)?;
-            let mut hits = reciprocal_rank_fusion(lexical, semantic);
-            hits.truncate(limit);
-            hits
+        let mode = if vector.is_some() {
+            SearchMode::Hybrid
         } else {
-            index.lexical(&query, limit, None)?
+            SearchMode::Lexical
         };
+        let mut ranked = index.rank_rows(&query, mode, vector, limit, None)?;
+        ranked.truncate(limit);
         if fill && ranked.len() < limit {
             index.fill_with_rules(&mut ranked, limit)?;
         }
@@ -198,124 +163,6 @@ impl Store {
             .map(|hit| index.document(hit.rowid).map(|(_, value)| value))
             .collect::<Result<Vec<_>>>()?;
         Ok(Value::Array(records))
-    }
-
-    pub fn search_compact(
-        &self,
-        binding: &Binding,
-        query: &str,
-        limit: usize,
-        mode: SearchMode,
-        kind: Option<&str>,
-        embeddings: Option<&mut Embeddings>,
-    ) -> Result<SearchResponse> {
-        self.search_with_headroom(
-            binding,
-            query,
-            SearchLimit {
-                requested: limit,
-                reserved: 0,
-            },
-            mode,
-            kind,
-            embeddings,
-        )
-    }
-
-    pub fn search_with_headroom(
-        &self,
-        binding: &Binding,
-        query: &str,
-        limit: SearchLimit,
-        mode: SearchMode,
-        kind: Option<&str>,
-        embeddings: Option<&mut Embeddings>,
-    ) -> Result<SearchResponse> {
-        validate(query, limit.requested, kind)?;
-        let limit = limit.requested + limit.reserved.min(CONTEXT_PREFERENCE_LIMIT);
-        let lexical_query = LexicalQuery::new(query);
-        let mut semantic_unavailable = None;
-        let vector = if mode == SearchMode::Lexical || query.trim().is_empty() {
-            None
-        } else {
-            match embeddings.map(|model| model.query(query)) {
-                Some(Ok(vector)) => Some(vector),
-                Some(Err(error)) => {
-                    semantic_unavailable = Some(error);
-                    None
-                }
-                None => {
-                    semantic_unavailable = Some("Local embedding model is unavailable".into());
-                    None
-                }
-            }
-        };
-        let root = self.root(binding)?;
-        let vault = binding.root.parent().ok_or("Missing parent vault")?;
-        let _lock = io::lock(&root, vault)?;
-        let mut index = SearchIndex::open(&self.state, &root, vault, false)?;
-        index.refresh(self, &root, Refresh::Incremental, false)?;
-        let candidates = if mode == SearchMode::Hybrid && vector.is_some() {
-            (4 * limit).max(32)
-        } else {
-            limit
-        };
-        let lexical = if mode != SearchMode::Semantic && query.trim().is_empty() && kind.is_some() {
-            index.recent(kind, limit)?
-        } else if mode == SearchMode::Semantic {
-            Vec::new()
-        } else {
-            index.lexical(&lexical_query, candidates, kind)?
-        };
-        let semantic = match vector {
-            Some(vector) => {
-                let matches = index.semantic(&vector, candidates, kind)?;
-                let pending = index.pending_count(kind)?;
-                if pending > 0 {
-                    semantic_unavailable = Some(format!(
-                        "Semantic index is incomplete ({pending} pending in scope). Run fmem index --semantic"
-                    ));
-                }
-                matches
-            }
-            None => Vec::new(),
-        };
-        let ranked = match mode {
-            SearchMode::Hybrid => reciprocal_rank_fusion(lexical, semantic),
-            SearchMode::Semantic => semantic,
-            SearchMode::Lexical => lexical,
-        };
-        let scope = if binding.shared { "shared" } else { "project" };
-        let hits = ranked
-            .into_iter()
-            .take(limit)
-            .map(|hit| {
-                let (revision, record) = index.document(hit.rowid)?;
-                let id = record["id"].as_str().ok_or("Missing indexed record ID")?;
-                let source = store::record(&root, id)?;
-                let source = source.strip_prefix(vault).map_err(io::err)?;
-                let source = source
-                    .iter()
-                    .map(|part| part.to_string_lossy())
-                    .collect::<Vec<_>>()
-                    .join("/");
-                Ok(SearchHit {
-                    id: id.into(),
-                    source,
-                    revision,
-                    title: field(&record, "title")?.into(),
-                    kind: field(&record, "kind")?.into(),
-                    scope: scope.into(),
-                    snippet: lexical_query.snippet(field(&record, "body")?),
-                    score: hit.score,
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        Ok(SearchResponse {
-            project: (!binding.shared).then(|| binding.project.clone()),
-            hits,
-            semantic_unavailable,
-        })
     }
 
     pub fn index(
@@ -622,6 +469,35 @@ impl SearchIndex {
         }
         transaction.commit().map_err(database_error)?;
         Ok(report)
+    }
+
+    fn rank_rows(
+        &self,
+        query: &LexicalQuery,
+        mode: SearchMode,
+        vector: Option<&[f32]>,
+        limit: usize,
+        kind: Option<&str>,
+    ) -> Result<Vec<Ranked>> {
+        let candidates = if mode == SearchMode::Hybrid && vector.is_some() {
+            (4 * limit).max(32)
+        } else {
+            limit
+        };
+        let lexical = if mode == SearchMode::Semantic {
+            Vec::new()
+        } else {
+            self.lexical(query, candidates, kind)?
+        };
+        let semantic = match vector {
+            Some(vector) => self.semantic(vector, candidates, kind)?,
+            None => Vec::new(),
+        };
+        Ok(match mode {
+            SearchMode::Hybrid => reciprocal_rank_fusion(lexical, semantic),
+            SearchMode::Semantic => semantic,
+            SearchMode::Lexical => lexical,
+        })
     }
 
     fn lexical(
