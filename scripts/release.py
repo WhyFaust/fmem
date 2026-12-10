@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from zipfile import ZipFile
 
 TARGETS = (
     "x86_64-unknown-linux-gnu",
@@ -37,6 +38,16 @@ def gh(*args):
 def checksum(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def verify_archive(path, binary, version):
+    with ZipFile(path) as archive:
+        manifest = json.loads(archive.read(".codex-plugin/plugin.json"))
+        with archive.open(binary.name) as packed:
+            if manifest["version"] != version or (
+                hashlib.file_digest(packed, "sha256").hexdigest() != checksum(binary)
+            ):
+                raise ValueError(f"{path}: версия плагина или бинарник в ZIP не совпадает со сборкой")
 
 
 def release_files(dist):
@@ -103,7 +114,9 @@ if __name__ == "__main__":
     version = checked_version(Path.cwd())
     if sys.argv[1:] == ["version"]:
         print(version)
+    elif len(sys.argv) == 4 and sys.argv[1] == "verify":
+        verify_archive(Path(sys.argv[2]), Path(sys.argv[3]), version)
     elif len(sys.argv) == 3 and sys.argv[1] == "publish":
         publish(version, Path(sys.argv[2]), os.environ)
     else:
-        sys.exit("Использование: release.py version | publish DIR")
+        sys.exit("Использование: release.py version | verify ARCHIVE BINARY | publish DIR")

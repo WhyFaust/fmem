@@ -3,8 +3,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from zipfile import ZipFile
 
-from release import TARGETS, checked_version, checksum, publish
+from release import TARGETS, checked_version, checksum, publish, verify_archive
 
 SHA = "a" * 40
 ENV = {
@@ -100,6 +101,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.publish()
         self.assertTrue(self.hub.releases[0]["draft"])
+        self.hub.main = "b" * 40
         self.hub.fail_upload, self.hub.bad_digest = False, True
         with self.assertRaisesRegex(ValueError, "не совпадают"):
             self.publish()
@@ -117,6 +119,25 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.publish()
         self.assertEqual(self.hub.calls, [])
+
+    def test_archive_has_exact_binary_bytes_and_plugin_version(self):
+        target = TARGETS[0]
+        binary = self.dist / "fmem"
+        binary.write_bytes(b"proper binary")
+        archive = self.dist / f"fmem-{target}.zip"
+        for version, contents, passes in (
+            ("0.1.2", b"proper binary", True),
+            ("0.1.1", b"proper binary", False),
+            ("0.1.2", b"wrong binary", False),
+        ):
+            with ZipFile(archive, "w") as out:
+                out.writestr(binary.name, contents)
+                out.writestr(".codex-plugin/plugin.json", json.dumps({"version": version}))
+            if passes:
+                verify_archive(archive, binary, "0.1.2")
+            else:
+                with self.assertRaisesRegex(ValueError, "не совпадает"):
+                    verify_archive(archive, binary, "0.1.2")
 
     def test_declared_versions_must_match(self):
         plugin = self.dist / ".codex-plugin"
