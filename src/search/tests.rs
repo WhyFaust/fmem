@@ -267,7 +267,8 @@ fn search_filters_scope_and_kind_before_top_k_and_lists_active_preferences() {
         )
         .unwrap();
     assert_eq!(filtered.hits[0].id, preference);
-    assert_eq!(filtered.hits[0].scope, "sample");
+    assert_eq!(filtered.hits[0].scope, "project");
+    assert_eq!(filtered.project.as_deref(), Some("sample"));
     let recent = store
         .search_compact(
             &binding,

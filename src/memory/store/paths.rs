@@ -18,7 +18,8 @@ pub fn record_id(path: &Path) -> Result<&str> {
 }
 
 pub(crate) fn find_record(root: &Path, id: &str) -> Result<Option<PathBuf>> {
-    let directory = root.join("Records").join(fmt::id(id)?);
+    let id = fmt::id(id)?;
+    let directory = root.join("Records").join(id);
     if !io::directory(&directory, false, false)? {
         return Ok(None);
     }
@@ -41,7 +42,9 @@ pub(crate) fn find_record(root: &Path, id: &str) -> Result<Option<PathBuf>> {
             continue;
         }
         if found.replace(path).is_some() {
-            return Err("Memory record directory contains multiple Markdown files".into());
+            return Err(format!(
+                "Memory record directory Records/{id} contains multiple Markdown files"
+            ));
         }
     }
     Ok(found)

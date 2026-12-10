@@ -219,11 +219,12 @@ fn plugin_registers_a_separate_quiet_asynchronous_worker() {
         "hook_event_name":"UserPromptSubmit","cwd":f.cwd,"session_id":session,
         "turn_id":turn,"transcript_path":path,"permission_mode":"default"
     });
-    for args in [
-        &["codex", "worker-hook"][..],
-        &["--read-only", "codex", "worker-hook"][..],
+    for (args, input) in [
+        (&["codex", "worker-hook"][..], Some(&payload)),
+        // Read-only exits before reading stdin.
+        (&["--read-only", "codex", "worker-hook"][..], None),
     ] {
-        let result = f.run(args, Some(&payload));
+        let result = f.run(args, input);
         assert!(result.status.success());
         assert!(result.stderr.is_empty());
         assert_eq!(
