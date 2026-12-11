@@ -1,0 +1,261 @@
+{
+  "codex": "codex-cli 0.177.1",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "fmem_sha256": "22244e7075726ab5fae53291e215a68723c7ebafef65e267e3c8b8e65bd2420c",
+  "budget": 14,
+  "runtime_revision": "14325a94a5123135974232c5033cc03fd1863a08",
+  "suite": "memory",
+  "suite_sha256": "df3fd9f547dd428809e98b86816eed6df842d96720812018e4d37bc1f32f2139",
+  "cells": [
+    {
+      "case": "capture-report",
+      "kind": "save",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 22.3,
+      "usage": {
+        "input_tokens": 58493,
+        "cached_input_tokens": 55936,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 294,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true,
+      "durable_note": true
+    },
+    {
+      "case": "capture-report",
+      "kind": "save",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 17.195,
+      "usage": {
+        "input_tokens": 23910,
+        "cached_input_tokens": 19712,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 369,
+        "reasoning_output_tokens": 27
+      },
+      "commands": 1,
+      "correct": true,
+      "durable_note": true,
+      "inline_save_commands": 1
+    },
+    {
+      "case": "capture-preference",
+      "kind": "save",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 16.994,
+      "usage": {
+        "input_tokens": 23948,
+        "cached_input_tokens": 19712,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 371,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true,
+      "durable_note": true,
+      "inline_save_commands": 1
+    },
+    {
+      "case": "capture-preference",
+      "kind": "save",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 18.096,
+      "usage": {
+        "input_tokens": 46680,
+        "cached_input_tokens": 32640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 293,
+        "reasoning_output_tokens": 28
+      },
+      "commands": 3,
+      "correct": true,
+      "durable_note": true
+    },
+    {
+      "case": "db-restore",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 14.238,
+      "usage": {
+        "input_tokens": 50235,
+        "cached_input_tokens": 46592,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 208,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "db-restore",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 10.23,
+      "usage": {
+        "input_tokens": 11978,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 25,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true,
+      "memory_recalled": true
+    },
+    {
+      "case": "retry-owner",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 11.336,
+      "usage": {
+        "input_tokens": 11988,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 41,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true,
+      "memory_recalled": true
+    },
+    {
+      "case": "retry-owner",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 16.289,
+      "usage": {
+        "input_tokens": 37445,
+        "cached_input_tokens": 33664,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 95,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "retention",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 18.293,
+      "usage": {
+        "input_tokens": 50324,
+        "cached_input_tokens": 43520,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 252,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "retention",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 8.828,
+      "usage": {
+        "input_tokens": 11980,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 33,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true,
+      "memory_recalled": true
+    },
+    {
+      "case": "handover",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 11.934,
+      "usage": {
+        "input_tokens": 11977,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 28,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true,
+      "memory_recalled": true
+    },
+    {
+      "case": "handover",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 13.636,
+      "usage": {
+        "input_tokens": 36943,
+        "cached_input_tokens": 31104,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 151,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "policy-edit",
+      "kind": "edit",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 21.161,
+      "usage": {
+        "input_tokens": 68942,
+        "cached_input_tokens": 60288,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 353,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 5,
+      "correct": true
+    },
+    {
+      "case": "policy-edit",
+      "kind": "edit",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 18.495,
+      "usage": {
+        "input_tokens": 47380,
+        "cached_input_tokens": 45056,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 164,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true,
+      "memory_recalled": true
+    }
+  ]
+}

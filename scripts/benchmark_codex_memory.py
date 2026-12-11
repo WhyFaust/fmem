@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
 import fcntl
 import hashlib
 import json
-from pathlib import Path
 import re
 import subprocess
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
-from check_codex_hooks import call, encode, fixture_environment, install_git_plugin, seed_curated_catalog, trust_hooks
+from check_codex_hooks import (
+    call,
+    encode,
+    fixture_environment,
+    install_git_plugin,
+    seed_curated_catalog,
+    trust_hooks,
+)
 
 
 @dataclass(frozen=True)
@@ -234,7 +241,7 @@ def run(case, active, config, root):
             raise RuntimeError("Версия бинарника не совпадает с плагином")
         trust_hooks(config.codex, workspace, env, root, profile)
         seed(runtime, workspace, vault, env, cases)
-    login = subprocess.run([config.codex, "login", "status"], env=env, cwd=workspace, capture_output=True, text=True)
+    login = subprocess.run([config.codex, "login", "status"], env=env, cwd=workspace, capture_output=True, text=True, check=False)
     if login.returncode:
         raise RuntimeError("Изолированный профиль не вошёл в Codex. Запрос к модели не отправлен.")
     cell = {"case": case.key, "kind": case.kind, "with_fmem": active, "started": True}
@@ -244,7 +251,7 @@ def run(case, active, config, root):
             result = subprocess.run([
                 config.codex, "exec", "--skip-git-repo-check", "--json", "--color", "never",
                 "-o", str(root / "answer.txt"), case.prompt + FOOTER,
-            ], cwd=workspace, env=env, stdout=events, stderr=errors, text=True, timeout=240)
+            ], cwd=workspace, env=env, stdout=events, stderr=errors, text=True, timeout=240, check=False)
         cell["exit"] = result.returncode
     except subprocess.TimeoutExpired:
         cell["error"] = "timeout"
