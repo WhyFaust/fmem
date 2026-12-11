@@ -11,7 +11,7 @@ use fmem::{
 use pending::{Grant, Pending, Stage};
 use serde_json::{json, Value};
 use std::{
-    fs::File,
+    fs::{self, File},
     io::Read,
     path::{Path, PathBuf},
 };
@@ -245,6 +245,7 @@ fn worker_binding(
     };
     if !collaboration_mode(payload, Some(&recorded), false).1
         || recorded.delegated
+        || direct_file_work(cwd, payload["prompt"].as_str().unwrap_or_default())
         || !io::state(&store.state, cwd, false)?
     {
         return Ok(None);
@@ -381,6 +382,45 @@ fn recall(store: &Store, binding: &Binding, cwd: &Path, prompt: &str, semantic: 
     }
 }
 
+fn direct_file_work(cwd: &Path, prompt: &str) -> bool {
+    let lower = prompt.to_lowercase();
+    if format::matches(
+        r"\b(?:запомни|зафиксируй|закрепи|память|памяти|remember|memory)\b|\b(?:сохрани|record|save)\s+(?:для|решение|правило|this|the decision|the rule)\b",
+        &lower,
+    ) {
+        return false;
+    }
+    let root_names = prompt
+        .split(|c: char| !(c.is_alphanumeric() || "/\\._-".contains(c)))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>();
+    if root_names.iter().any(|name| {
+        let path = Path::new(name);
+        (name.contains(['.', '/', '\\']) || format::matches(r"\A[A-Z][A-Z0-9_-]{2,31}\z", name))
+            && path
+                .components()
+                .all(|p| matches!(p, std::path::Component::Normal(_)))
+            && io::file(&cwd.join(path)) == Ok(true)
+    }) {
+        return true;
+    }
+    let stems = root_names
+        .into_iter()
+        .filter(|name| format::matches(r"\A[A-Z][A-Z0-9_-]{2,31}\z", name))
+        .collect::<Vec<_>>();
+    !stems.is_empty()
+        && fs::read_dir(cwd).is_ok_and(|entries| {
+            entries.flatten().any(|entry| {
+                entry.file_type().is_ok_and(|kind| kind.is_file())
+                    && entry
+                        .path()
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .is_some_and(|stem| stems.contains(&stem))
+            })
+        })
+}
+
 fn extra(event: Event, text: String) -> Value {
     if text.is_empty() {
         json!({})
@@ -510,17 +550,23 @@ fn handle(
     if event == Event::Tool && (!ordinary || !delegated) {
         return Ok(ignored);
     }
+    let direct = event == Event::Prompt
+        && !delegated
+        && direct_file_work(cwd, payload["prompt"].as_str().unwrap_or_default());
     let mut context = if matches!(event, Event::Prompt | Event::SubagentStart) {
         recall(
             store,
             &binding,
             cwd,
             payload["prompt"].as_str().unwrap_or_default(),
-            ordinary && !read_only,
+            ordinary && !read_only && !direct,
         )
     } else {
         String::new()
     };
+    if direct {
+        return Ok(extra(event, context));
+    }
     let (Some(turn), Some(key)) = (turn, key.as_deref()) else {
         return Ok(extra(event, context));
     };

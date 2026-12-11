@@ -590,6 +590,18 @@ def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
                         "Доверие к установленным хукам не применилось")
 
                 before = outbox(state)
+                (workspace / "README.md").write_text("Локальный запуск: fixturectl start.", encoding="utf-8")
+                direct = Scenario(("final",), {})
+                turn = run_turn(server, provider, direct, workspace,
+                                prompt="Найди в README команду локального запуска.")
+                seen = "\n".join(model_inputs(direct.requests[0]))
+                require(not STAGE.search(seen) and "Память fmem" not in seen,
+                        "fmem добавил контекст к самостоятельному чтению файла")
+                assert_quiet_stop(turn)
+                assert_final(turn)
+                require(outbox(state) == before, "Чтение файла изменило журнал")
+                print("README: нет контекста памяти, повторного ответа и записей", flush=True)
+
                 plan = Scenario(("final",), {})
                 turn = run_turn(server, provider, plan, workspace, mode="plan")
                 assert_context(turn, plan, seed_id, stage=False)

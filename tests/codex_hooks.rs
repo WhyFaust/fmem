@@ -1144,3 +1144,37 @@ fn incidental_overlap_does_not_inject_a_project_decision() {
     .contains("Archive validation"));
     assert_eq!(f.read("uploading").as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn direct_file_work_keeps_recall_but_omits_capture_unless_asked_to_save() {
+    let f = Fixture::new();
+    fs::write(f.cwd.join("README.md"), "# Role\n").unwrap();
+    fs::create_dir(f.cwd.join("config")).unwrap();
+    fs::write(f.cwd.join("config/local.json"), r#"{"connections":4}"#).unwrap();
+
+    for (id, prompt) in [
+        (
+            "read",
+            "Найди в README команду запуска. Ответь только командой.",
+        ),
+        ("edit", "В config/local.json измени connections на 12."),
+    ] {
+        let output = f.start(id, prompt);
+        assert_eq!(output, json!({}));
+        assert_eq!(f.stop(id, false), json!({}));
+    }
+
+    let start = f.start("capture", "Запомни решение Atlas для config/local.json.");
+    let mut request = batch("Лимит Atlas");
+    request["operations"][0]["candidate"]["body"] = json!("Для Atlas согласован лимит 24.");
+    f.stage(token(context(&start)), &request);
+    assert_eq!(f.stop("capture", false), json!({}));
+    let answer = f.start(
+        "recall",
+        "В config/local.json проставь согласованный лимит Atlas.",
+    );
+    let output = context(&answer);
+    assert!(output.contains("Для Atlas согласован лимит 24."));
+    assert!(!output.contains("codex stage"));
+    assert_eq!(f.stop("recall", false), json!({}));
+}
