@@ -112,6 +112,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
             require(0 < size <= 2_000_000, "Слишком большой запрос к локальному провайдеру")
             request = json.loads(self.rfile.read(size))
             index = len(scenario.requests)
+            require(index < len(scenario.steps), "Codex запросил лишний ответ модели")
             step = scenario.steps[index]
             scenario.requests.append(request)
             if index and scenario.steps[index - 1] == "stage":
