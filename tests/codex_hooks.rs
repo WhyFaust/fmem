@@ -1144,6 +1144,8 @@ fn direct_file_work_keeps_recall_but_omits_capture_unless_asked_to_save() {
     fs::write(f.cwd.join("README.md"), "# Role\n").unwrap();
     fs::create_dir(f.cwd.join("config")).unwrap();
     fs::write(f.cwd.join("config/local.json"), r#"{"connections":4}"#).unwrap();
+    fs::create_dir(f.cwd.join("ci")).unwrap();
+    fs::write(f.cwd.join("ci/runtime.toml"), "python = \"3.12.9\"\n").unwrap();
 
     for (id, prompt) in [
         (

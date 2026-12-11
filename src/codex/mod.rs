@@ -392,6 +392,7 @@ fn direct_file_work(cwd: &Path, prompt: &str) -> bool {
     }
     let root_names = prompt
         .split(|c: char| !(c.is_alphanumeric() || "/\\._-".contains(c)))
+        .map(|word| word.trim_end_matches('.'))
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>();
     if root_names.iter().any(|name| {

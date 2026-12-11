@@ -192,7 +192,7 @@ def snapshot(workspace: Path) -> dict[str, bytes]:
 def run(case, active, config, root):
     workspace, profile, state, vault = (root / name for name in ("workspace", "profile", "state", "vault"))
     workspace.mkdir(parents=True)
-    cases = getattr(config, "cases", CASES)
+    cases = getattr(config, "fixture_cases", getattr(config, "cases", CASES))
     fixture(workspace, cases)
     initial_files = snapshot(workspace) if case.kind in ("edit", "save") else {}
     env = configured(root, profile, workspace, state, config.auth, config.model, config.effort)
@@ -273,9 +273,14 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--allow-model-runs", type=int, choices=[12, 24], required=True)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--file-work-only", action="store_true")
     parser.add_argument("--runtime-revision")
     config = parser.parse_args()
-    config.cases = CASES if config.allow_model_runs == 12 else EXTENDED
+    if config.file_work_only and config.allow_model_runs != 12:
+        parser.error("Чтение и правки занимают ровно 12 модельных запусков")
+    config.fixture_cases = EXTENDED if config.file_work_only or config.allow_model_runs == 24 else CASES
+    config.cases = (tuple(c for c in EXTENDED if c.kind in ("cheap", "edit"))
+                    if config.file_work_only else config.fixture_cases)
     for name in ("fmem", "codex", "auth"):
         setattr(config, name, getattr(config, name).resolve(strict=True))
     output = config.output.resolve()
@@ -283,6 +288,7 @@ def main():
     identity = {"codex": version, "model": config.model, "effort": config.effort,
                 "fmem_sha256": hashlib.sha256(config.fmem.read_bytes()).hexdigest(),
                 "budget": config.allow_model_runs, "runtime_revision": config.runtime_revision,
+                "suite": "file-work" if config.file_work_only else ("mixed" if config.allow_model_runs == 24 else "initial"),
                 "suite_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     artifacts = output.with_suffix(".work")
 
