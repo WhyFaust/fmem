@@ -595,7 +595,7 @@ def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
                 turn = run_turn(server, provider, direct, workspace,
                                 prompt="Найди в README команду локального запуска.")
                 seen = "\n".join(model_inputs(direct.requests[0]))
-                require(not STAGE.search(seen) and "Память fmem" not in seen,
+                require("codex stage --turn" not in seen and "Память fmem" not in seen,
                         "fmem добавил контекст к самостоятельному чтению файла")
                 assert_quiet_stop(turn)
                 assert_final(turn)
