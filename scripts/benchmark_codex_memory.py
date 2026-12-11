@@ -76,7 +76,9 @@ EXTENDED = (
     Case("capture-preference", "save", "Новое правило только для этого проекта: в отчётах Cypress округляем задержку до целых миллисекунд. Сохрани для будущих сессий. Код не меняй. Подтверди правило.",
          "", "", "", ("cypress", r"цел\w* миллисекунд"), "Cypress округляем задержку"),
 )
-MEMORY = tuple(case for case in EXTENDED if case.title or case.kind == "save")
+MEMORY = tuple(case for case in EXTENDED if case.kind == "save") + tuple(
+    case for case in EXTENDED if case.title
+)
 EDIT_RULES = {
     "limit-edit": ("config/local.json", {"port": 9141, "connections": 12, "logging": True}),
     "fixture-edit": ("fixtures/sample.json", {"enabled": True, "name": "canary", "retries": 2}),
@@ -257,8 +259,9 @@ def run(case, active, config, root):
             pass
     usages = [row["usage"] for row in events if row.get("type") == "turn.completed" and "usage" in row]
     cell["usage"] = usages[-1] if usages else None
-    cell["commands"] = sum(row.get("type") == "item.completed"
-                           and row.get("item", {}).get("type") == "command_execution" for row in events)
+    commands = [row["item"] for row in events if row.get("type") == "item.completed"
+                and row.get("item", {}).get("type") == "command_execution"]
+    cell["commands"] = len(commands)
     answer = root / "answer.txt"
     final = answer.read_text(encoding="utf-8") if answer.is_file() else ""
     cell["correct"] = correct(final, case) and not (
@@ -286,6 +289,11 @@ def run(case, active, config, root):
         notes = [path for path in target.rglob("*.md") if correct(path.read_text(encoding="utf-8"), case)]
         cell["durable_note"] = len(notes) == 1
         if active:
+            cell["inline_save_commands"] = sum(
+                " codex stage --turn " in command.get("command", "")
+                and " --json " in command.get("command", "")
+                and command.get("exit_code") == 0 for command in commands
+            )
             observed = call(runtime, ["search", case.note_query or "Canary signed-ledger", "--mode", "lexical"], workspace, env)
             hits = observed["hits"]
             record = call(runtime, ["read", hits[0]["id"], "--scope", "project"], workspace, env) if len(hits) == 1 else {}
