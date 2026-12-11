@@ -198,12 +198,21 @@ def main():
     version = subprocess.check_output([config.codex, "--version"], text=True).strip()
     evidence = {"codex": version, "model": config.model, "effort": config.effort,
                 "fmem_sha256": hashlib.sha256(config.fmem.read_bytes()).hexdigest(), "cells": []}
+    def record() -> None:
+        pending = output.with_suffix(output.suffix + ".tmp")
+        pending.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        pending.replace(output)
+
+    with output.open("x", encoding="utf-8") as file:
+        json.dump(evidence, file, ensure_ascii=False)
     with tempfile.TemporaryDirectory(prefix="fmem-model-eval-") as directory:
         for index, case in enumerate(CASES):
             for active in (bool(index % 2), not index % 2):
+                evidence["cells"].append({"case": case.key, "with_fmem": active, "pending": True})
+                record()
                 cell = run(case, active, config, Path(directory) / f"{case.key}-{active}")
-                evidence["cells"].append(cell)
-                output.write_text(json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                evidence["cells"][-1] = cell
+                record()
                 print(json.dumps(cell, ensure_ascii=False), flush=True)
 
 

@@ -1,0 +1,208 @@
+{
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "cells": [
+    {
+      "case": "release",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 20.354,
+      "usage": {
+        "input_tokens": 50379,
+        "cached_input_tokens": 45312,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 289,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 4,
+      "correct": true
+    },
+    {
+      "case": "readme",
+      "kind": "cheap",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 41.556,
+      "usage": {
+        "input_tokens": 34522,
+        "cached_input_tokens": 21248,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 99,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "capture",
+      "kind": "save",
+      "with_fmem": false,
+      "started": true,
+      "pending": false,
+      "error": "connection lost",
+      "usage": null,
+      "correct": null,
+      "durable_note": null
+    },
+    {
+      "case": "release",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 30.325,
+      "usage": {
+        "input_tokens": 37514,
+        "cached_input_tokens": 34432,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 537,
+        "reasoning_output_tokens": 25
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "restore",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 29.624,
+      "usage": {
+        "input_tokens": 37777,
+        "cached_input_tokens": 32640,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 641,
+        "reasoning_output_tokens": 50
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "restore",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 24.75,
+      "usage": {
+        "input_tokens": 49298,
+        "cached_input_tokens": 43520,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 269,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "artifact",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 28.154,
+      "usage": {
+        "input_tokens": 50549,
+        "cached_input_tokens": 45312,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 235,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "artifact",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 26.358,
+      "usage": {
+        "input_tokens": 36674,
+        "cached_input_tokens": 21760,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 386,
+        "reasoning_output_tokens": 50
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "duplicate",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 36.53,
+      "usage": {
+        "input_tokens": 50239,
+        "cached_input_tokens": 44032,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 676,
+        "reasoning_output_tokens": 68
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "duplicate",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 18.046,
+      "usage": {
+        "input_tokens": 48924,
+        "cached_input_tokens": 43264,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 174,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "readme",
+      "kind": "cheap",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 35.226,
+      "usage": {
+        "input_tokens": 62475,
+        "cached_input_tokens": 55936,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 570,
+        "reasoning_output_tokens": 199
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "capture",
+      "kind": "save",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 38.179,
+      "usage": {
+        "input_tokens": 60758,
+        "cached_input_tokens": 57472,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 604,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 4,
+      "correct": true,
+      "durable_note": true
+    }
+  ],
+  "fmem_sha256": "31e10fbb68beca7873d786af4d0c6c78e8dee70831826c5ba178e0054d9c7be7",
+  "candidate_commit": "a65e8a085751445fbcd717ce3309366e248881bb",
+  "codex": "codex-cli 0.177.1"
+}

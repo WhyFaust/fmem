@@ -1009,6 +1009,12 @@ fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
     draft["operations"][0]["action"] = json!("draft");
     f.stage(token(context(&start)), &draft);
     assert_eq!(f.stop("draft", false), json!({}));
+    let store = fmem::memory::Store::new(f.state.clone()).unwrap();
+    let binding = store.bound(&f.cwd).unwrap().unwrap();
+    let inbox = store.inbox(&binding).unwrap();
+    assert_eq!(inbox.as_array().unwrap().len(), 1);
+    assert_eq!(inbox[0]["title"], "Unconfirmed scarlet retention");
+    assert_eq!(inbox[0]["source"], "Repository verification output");
     assert_eq!(f.read("scarlet"), json!([]));
     let probe = f.hook(
         "UserPromptSubmit",
