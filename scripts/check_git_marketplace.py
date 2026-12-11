@@ -14,7 +14,7 @@ from check_codex_hooks import (
 
 RELEASE = "https://github.com/WhyFaust/fmem/releases/download/v"
 SLOW_CHECKSUM_SECONDS = 2
-SLOW_ARCHIVE_SECONDS = 66
+SLOW_ARCHIVE_SECONDS = 180
 
 
 def check(codex, archive, root, source_ref=None):

@@ -47,7 +47,7 @@ function Install-Runtime {
         $lines = @([IO.File]::ReadAllLines($sums) | Where-Object { $_ -cmatch $pattern })
         if ($lines.Count -ne 1 -or $lines[0] -cnotmatch $pattern) { throw 'fmem: invalid archive checksum' }
         $expected = [regex]::Match($lines[0], $pattern).Groups[1].Value
-        & $curl -q @transfer --max-time 120 --max-filesize 67108864 "$release/$asset" --output $archive
+        & $curl -q @transfer --max-time 240 --max-filesize 67108864 "$release/$asset" --output $archive
         if ($LASTEXITCODE -ne 0 -or (Get-Sha256 $archive) -cne $expected) { throw 'fmem: archive checksum mismatch or download failed' }
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -45,6 +45,9 @@ cargo build --release --locked
 При Git-установке `codex plugin add fmem@fmem --json` показывает каталог
 `installedPath`. Из него можно выполнить `launchers/fmem.sh` (через `/bin/sh`)
 или `launchers/fmem.ps1` с аргументами `init`, `status` и другими командами fmem.
+Чтобы не ждать загрузку в первом чате, из `installedPath` можно заранее
+подготовить бинарник: `sh launchers/fmem.sh --prepare-runtime` на Linux и macOS
+или `& '.\launchers\fmem.ps1' -PrepareRuntime` на Windows.
 Не обновляй Git-каталог раньше, чем опубликован соответствующий выпуск.
 
 Для ветки разработки сначала выбери нужный commit/PR. Путь `target/release/fmem`
