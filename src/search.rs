@@ -161,7 +161,7 @@ impl Store {
             let mut retained = Vec::new();
             for hit in ranked {
                 let (_, value) = index.document(hit.rowid)?;
-                if value["kind"] != "decision" || query.relevant_decision(&value) {
+                if value["kind"] == "preference" || query.relevant_decision(&value) {
                     retained.push(hit);
                     records.push(value);
                     if retained.len() == limit {
@@ -588,7 +588,7 @@ impl SearchIndex {
         let mut statement = self
             .connection
             .prepare(
-                "SELECT rowid FROM documents WHERE kind IN ('preference','correction')
+                "SELECT rowid FROM documents WHERE kind='preference'
              ORDER BY created DESC,id LIMIT ?",
             )
             .map_err(database_error)?;
