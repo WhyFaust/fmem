@@ -10,6 +10,8 @@ import sys
 import tomllib
 from zipfile import ZipFile
 
+from package import plugin_source
+
 TARGETS = (
     "x86_64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
@@ -21,7 +23,7 @@ VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 
 def checked_version(root):
     package = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]
-    plugin = json.loads((root / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
+    plugin = json.loads((plugin_source(root) / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
     locked = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))["package"]
     version = package["version"]
     if not re.fullmatch(VERSION, version) or plugin["version"] != version or [

@@ -140,8 +140,11 @@ class ReleaseTests(unittest.TestCase):
                     verify_archive(archive, binary, "0.1.2")
 
     def test_declared_versions_must_match(self):
-        plugin = self.dist / ".codex-plugin"
-        plugin.mkdir()
+        plugin = self.dist / "plugin/.codex-plugin"
+        plugin.mkdir(parents=True)
+        marketplace = self.dist / ".agents/plugins/marketplace.json"
+        marketplace.parent.mkdir(parents=True)
+        marketplace.write_text('{"plugins":[{"source":{"path":"./plugin"}}]}')
         (self.dist / "Cargo.toml").write_text('[package]\nversion = "0.1.2"\n')
         (self.dist / "Cargo.lock").write_text('[[package]]\nname = "fmem"\nversion = "0.1.2"\n')
         (plugin / "plugin.json").write_text('{"version":"0.1.2"}')

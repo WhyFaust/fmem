@@ -7,7 +7,7 @@ use std::{
 };
 
 pub fn hooks() -> Result<Value> {
-    protocol::read_json(include_bytes!("../../hooks/hooks.json").as_slice(), 16_384)
+    protocol::read_json(include_bytes!("../../plugin/hooks/hooks.json").as_slice(), 16_384)
 }
 
 pub fn install(package: Option<PathBuf>, codex: &Path, profile: Option<&Path>) -> Result<Value> {

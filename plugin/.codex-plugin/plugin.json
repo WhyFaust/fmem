@@ -1,6 +1,6 @@
 {
   "name": "fmem",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Локальная память проекта в Obsidian для Codex.",
   "author": { "name": "WhyFaust" },
   "repository": "https://github.com/WhyFaust/fmem",

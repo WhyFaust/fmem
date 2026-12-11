@@ -4,46 +4,30 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import time
 from zipfile import ZipFile
 
 from check_codex_hooks import (
-    AppServer, call, configure, fixture_environment, list_hooks, require, staged_candidate,
+    AppServer, call, configure, fixture_environment, install_git_plugin, list_hooks, require, staged_candidate,
 )
 
-UPSTREAM = "https://github.com/WhyFaust/fmem.git"
 RELEASE = "https://github.com/WhyFaust/fmem/releases/download/v"
+SLOW_CHECKSUM_SECONDS = 2
+SLOW_ARCHIVE_SECONDS = 66
 
 
 def check(codex, archive, root, source_ref=None):
-    workspace, profile, state, vault, mirror = (root / part for part in (
-        "project", "profile", "state", "test vault", "git mirror",
+    workspace, profile, state, vault = (root / part for part in (
+        "project", "profile", "state", "test vault",
     ))
     workspace.mkdir()
     (vault / ".obsidian").mkdir(parents=True)
     env = fixture_environment(root, profile, state)
     configure(profile, env, workspace, state, 1)
-    if source_ref is None:
-        source = Path(__file__).resolve().parents[1]
-        mirror.mkdir()
-        for name in (".codex-plugin", ".agents", "hooks", "launchers"):
-            shutil.copytree(source / name, mirror / name)
-        for args in (
-            ["init", "--quiet", "-b", "main"],
-            ["add", "."],
-            ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-             "commit", "--quiet", "-m", "Exact source package"],
-        ):
-            subprocess.run(["git", *args], cwd=mirror, env=env, check=True, timeout=15)
-        with (Path(env["HOME"]) / ".gitconfig").open("a", encoding="utf-8") as file:
-            file.write(f'[url "{mirror.as_uri()}"]\n    insteadOf = {UPSTREAM}\n')
-    call(codex, ["plugin", "marketplace", "add", UPSTREAM, "--ref", source_ref or "main", "--json"], workspace, env)
-    install = call(codex, ["plugin", "add", "fmem@fmem", "--json"], workspace, env)
-    package = Path(install["installedPath"])
-    require((package / "launchers/fmem.sh").is_file() and not (package / "fmem").exists(),
-            "Установленная Git-копия должна содержать launcher, но не бинарник")
+    package = install_git_plugin(codex, workspace, env, root, source_ref)
+    hooks_config = json.loads((package / "hooks/hooks.json").read_bytes())
+    session_timeout = hooks_config["hooks"]["SessionStart"][0]["hooks"][0]["timeout"]
     with AppServer(codex, workspace, env, root / "discovery.log") as server:
         deadline = time.monotonic() + 30
         server.initialize(deadline)
@@ -74,6 +58,8 @@ def check(codex, archive, root, source_ref=None):
         f'with pathlib.Path({json.dumps(str(recorded))}).open("a") as log: print(name, file=log)\n'
         f'source = pathlib.Path({json.dumps(str(artifacts))})/name\n'
         'if not source.is_file(): sys.exit(22)\n'
+        f'seconds = {SLOW_CHECKSUM_SECONDS} if name == "SHA256SUMS" else {SLOW_ARCHIVE_SECONDS}\n'
+        'if int(args[args.index("--max-time")+1]) < seconds: sys.exit(28)\n'
         'shutil.copyfile(source, args[args.index("--output")+1])\n',
         encoding="utf-8",
     )
@@ -88,13 +74,15 @@ def check(codex, archive, root, source_ref=None):
     require(hook("UserPromptSubmit") == {} and not recorded.exists(),
             "Обычный хук не должен скачивать runtime")
     cache = profile / "fmem/runtime" / version / "x86_64-unknown-linux-gnu" / "fmem"
-    require("дождитесь её выпуска" in hook("SessionStart").get("systemMessage", "") and not cache.exists(),
+    require("GitHub Releases" in hook("SessionStart").get("systemMessage", "") and not cache.exists(),
             "Неопубликованный выпуск должен объяснить, что делать, не устанавливая бинарник")
     sums.write_text(f"{'0'*64}  {archive.name}\n", encoding="ascii")
     fail = hook("SessionStart")
     require("systemMessage" in fail and not cache.exists(), "Несовпадающий архив не должен установиться")
     sums.write_text(f"{expected}  {archive.name}\n", encoding="ascii")
-    require(hook("SessionStart") == {}, "Исправный архив не установился")
+    require(hook("SessionStart") == {}, "Архив не установился при медленной загрузке")
+    require(session_timeout > SLOW_CHECKSUM_SECONDS + SLOW_ARCHIVE_SECONDS,
+            "Codex прервёт SessionStart раньше завершения загрузки")
     with ZipFile(archive) as packed:
         require(cache.read_bytes() == packed.read("fmem"), "Установлен не бинарник из проверенного ZIP")
     changed = recorded.read_text(encoding="utf-8").splitlines()
@@ -125,7 +113,7 @@ def check(codex, archive, root, source_ref=None):
     context = result["hookSpecificOutput"]["additionalContext"]
     require(receipt["record_id"] in context and recorded.read_text().splitlines() == changed,
             "Установленный хук не прочитал тестовую память без сети")
-    print(f"Git marketplace: {version}; pending release, checksum rejection, cold, warm and repaired cache, lexical recall; no model")
+    print(f"Git marketplace: {version}; pending release, checksum rejection, slow cold, warm and repaired cache, lexical recall; no model")
 
 
 if __name__ == "__main__":
