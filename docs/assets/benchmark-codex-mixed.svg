@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 473" role="img" aria-labelledby="title desc">
+<title id="title">Codex без fmem и с fmem</title>
+<desc id="desc">Все токены в сопоставимых парах, сгруппированные по типу работы.</desc>
+<rect width="760" height="473" rx="24" fill="#f3f6fc"/>
+<rect x="12" y="12" width="736" height="449" rx="20" fill="#fff" stroke="#dce4f0"/>
+<g font-family="system-ui, sans-serif">
+<text x="36" y="59" fill="#172b46" font-size="30" font-weight="700">Чистый Codex и Codex с fmem</text>
+<text x="36" y="87" fill="#4d5d76" font-size="16" font-weight="500">Все входные и выходные токены · 12 сопоставимых пар</text>
+<rect x="36" y="108" width="13" height="13" rx="3" fill="#728099"/>
+<rect x="193" y="108" width="13" height="13" rx="3" fill="#1558d1"/>
+<text x="57" y="120" fill="#172b46" font-size="15" font-weight="500">Чистый Codex</text>
+<text x="214" y="120" fill="#172b46" font-size="15" font-weight="500">Codex с fmem</text>
+<text x="36" y="170" fill="#172b46" font-size="16" font-weight="620">Поиск прошлых решений</text>
+<text x="36" y="189" fill="#4d5d76" font-size="13" font-weight="500">4 пар</text>
+<rect x="250" y="158" width="388.35" height="13" rx="4" fill="#728099"/>
+<text x="646.3455789473685" y="169" fill="#728099" font-size="13" font-weight="650">189 194</text>
+<rect x="250" y="178" width="98.56" height="13" rx="4" fill="#1558d1"/>
+<text x="356.555052631579" y="189" fill="#1558d1" font-size="13" font-weight="650">48 014</text>
+<text x="36" y="233" fill="#172b46" font-size="16" font-weight="620">Чтение файлов</text>
+<text x="36" y="252" fill="#4d5d76" font-size="13" font-weight="500">3 пар</text>
+<rect x="250" y="221" width="141.78" height="13" rx="4" fill="#728099"/>
+<text x="399.7793684210526" y="232" fill="#728099" font-size="13" font-weight="650">69 072</text>
+<rect x="250" y="241" width="170.28" height="13" rx="4" fill="#1558d1"/>
+<text x="428.2781052631579" y="252" fill="#1558d1" font-size="13" font-weight="650">82 956</text>
+<text x="36" y="296" fill="#172b46" font-size="16" font-weight="620">Правки</text>
+<text x="36" y="315" fill="#4d5d76" font-size="13" font-weight="500">3 пар</text>
+<rect x="250" y="284" width="202.65" height="13" rx="4" fill="#728099"/>
+<text x="460.6501578947368" y="295" fill="#728099" font-size="13" font-weight="650">98 727</text>
+<rect x="250" y="304" width="278.09" height="13" rx="4" fill="#1558d1"/>
+<text x="536.0864210526315" y="315" fill="#1558d1" font-size="13" font-weight="650">135 478</text>
+<text x="36" y="359" fill="#172b46" font-size="16" font-weight="620">Сохранение заметок</text>
+<text x="36" y="378" fill="#4d5d76" font-size="13" font-weight="500">2 пар</text>
+<rect x="250" y="347" width="300.74" height="13" rx="4" fill="#728099"/>
+<text x="558.7413157894737" y="358" fill="#728099" font-size="13" font-weight="650">146 515</text>
+<rect x="250" y="367" width="251.06" height="13" rx="4" fill="#1558d1"/>
+<text x="509.0573684210526" y="378" fill="#1558d1" font-size="13" font-weight="650">122 310</text>
+<path d="M36 406 H724" stroke="#dce4f0"/>
+<text x="36" y="428" fill="#172b46" font-size="16" font-weight="650">Всего: 503 508 → 388 758</text>
+<text x="36" y="450" fill="#41536e" font-size="13" font-weight="500">Без кеша + выход: 50 516 → 59 670 · правильных ответов: 12 → 12</text>
+</g>
+</svg>
