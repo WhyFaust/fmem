@@ -294,7 +294,7 @@ fn preview(text: &str, max_chars: usize) -> String {
         .trim();
     let Some((end, _)) = line.char_indices().nth(max_chars) else {
         return if line.len() < text.trim().len() {
-            format!("{line}…")
+            format!("{line} …")
         } else {
             line.into()
         };
@@ -328,7 +328,11 @@ fn recall(store: &Store, binding: &Binding, cwd: &Path, prompt: &str, semantic: 
             };
             let title = preview(record["title"].as_str().unwrap_or(""), 90);
             let evidence = preview(record["body"].as_str().unwrap_or(""), 180);
-            items.push(json!({"scope":scope,"id":id,"title":title,"evidence":evidence}));
+            let mut item = json!({"scope":scope,"id":id,"title":title,"evidence":evidence});
+            if let Some(source) = record["source"].as_str().filter(|s| !s.is_empty()) {
+                item["source"] = json!(preview(source, 100));
+            }
+            items.push(item);
         }
     };
     if let Ok(records) = recall(binding, 3) {
@@ -793,7 +797,7 @@ mod tests {
     fn recall_preview_keeps_the_action_without_cutting_words() {
         assert_eq!(
             preview("Храним в SQLite.\n\nСтарое решение не действует.", 90),
-            "Храним в SQLite.…"
+            "Храним в SQLite. …"
         );
         assert_eq!(
             preview("Храним в SQLite при каждом прогоне.", 22),

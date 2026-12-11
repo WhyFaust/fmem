@@ -995,3 +995,69 @@ fn desktop_root_retains_capture_grant_after_receiving_a_worker_result() {
         assert_eq!(f.read("cobalt").as_array().unwrap().len(), 1);
     }
 }
+
+
+#[test]
+fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
+    let f = Fixture::new();
+    let start = f.start("preflight", "Set the amber retention policy");
+    f.stage(token(context(&start)), &batch("Amber retention"));
+    assert_eq!(f.stop("preflight", false), json!({}));
+    let old = f.read("amber")[0]["id"].as_str().unwrap().to_owned();
+
+    let start = f.start("draft", "Investigate an unconfirmed policy");
+    let mut draft = batch("Unconfirmed scarlet retention");
+    draft["operations"][0]["action"] = json!("draft");
+    f.stage(token(context(&start)), &draft);
+    assert_eq!(f.stop("draft", false), json!({}));
+    assert_eq!(f.read("scarlet"), json!([]));
+    let probe = f.hook(
+        "UserPromptSubmit", "fresh", "read-draft",
+        json!({"permission_mode":"plan","prompt":"scarlet"}),
+    );
+    assert!(!context(&probe).contains("scarlet"));
+
+    let start = f.start("correct", "Replace the amber retention decision");
+    let mut corrected = batch("Amber retention updated");
+    corrected["operations"][0]["candidate"]["kind"] = json!("correction");
+    corrected["operations"][0]["candidate"]["body"] =
+        json!("Retain amber reports for nine days.\n\nThis policy replaces the trial.");
+    corrected["operations"][0]["candidate"]["supersedes"] = json!(old);
+    f.stage(token(context(&start)), &corrected);
+    assert_eq!(f.stop("correct", false), json!({}));
+    let records = f.read("amber");
+    assert_eq!(records.as_array().unwrap().len(), 1);
+    assert_ne!(records[0]["id"], old);
+    let probe = f.hook(
+        "UserPromptSubmit", "fresh", "read-correction",
+        json!({"permission_mode":"plan","prompt":"amber retention"}),
+    );
+    let recalled = context(&probe);
+    assert!(recalled.contains("Retain amber reports for nine days"));
+    assert!(!recalled.contains("This policy replaces the trial"));
+    assert!(!recalled.contains(&old));
+}
+
+#[test]
+fn incidental_overlap_does_not_inject_a_project_decision() {
+    let f = Fixture::new();
+    let start = f.start("capture", "Remember the archive validation");
+    let mut decision = batch("Archive validation");
+    decision["operations"][0]["candidate"]["body"] =
+        json!("Validate the release archive before uploading it.");
+    f.stage(token(context(&start)), &decision);
+    assert_eq!(f.stop("capture", false), json!({}));
+    let plan = |turn, prompt| {
+        f.hook(
+            "UserPromptSubmit",
+            "fresh",
+            turn,
+            json!({"permission_mode":"plan","prompt":prompt}),
+        )
+    };
+    assert!(context(&plan("relevant", "Which archive validation is required?"))
+        .contains("Archive validation"));
+    assert!(!context(&plan("irrelevant", "What is the syntax for uploading a diagram?"))
+        .contains("Archive validation"));
+    assert_eq!(f.read("uploading").as_array().unwrap().len(), 1);
+}

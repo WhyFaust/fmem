@@ -153,15 +153,31 @@ impl Store {
         } else {
             SearchMode::Lexical
         };
-        let mut ranked = index.rank_rows(&query, mode, vector, limit, None)?;
+        let selective = fill && vector.is_none();
+        let candidates = if selective { limit * 4 } else { limit };
+        let mut ranked = index.rank_rows(&query, mode, vector, candidates, None)?;
+        let mut records = Vec::new();
+        if selective {
+            let mut retained = Vec::new();
+            for hit in ranked {
+                let (_, value) = index.document(hit.rowid)?;
+                if value["kind"] != "decision" || query.relevant_decision(&value) {
+                    retained.push(hit);
+                    records.push(value);
+                    if retained.len() == limit {
+                        break;
+                    }
+                }
+            }
+            ranked = retained;
+        }
         ranked.truncate(limit);
         if fill && ranked.len() < limit {
             index.fill_with_rules(&mut ranked, limit)?;
         }
-        let records = ranked
-            .iter()
-            .map(|hit| index.document(hit.rowid).map(|(_, value)| value))
-            .collect::<Result<Vec<_>>>()?;
+        for hit in ranked.iter().skip(records.len()) {
+            records.push(index.document(hit.rowid)?.1);
+        }
         Ok(Value::Array(records))
     }
 
@@ -871,6 +887,29 @@ impl LexicalQuery {
             stems,
             expression,
         }
+    }
+
+    fn relevant_decision(&self, value: &Value) -> bool {
+        let required = if self.terms.len() <= 2 { 1 } else { 2 };
+        let mut matched = BTreeSet::new();
+        let mut title_match = false;
+        for field in ["title", "body"] {
+            let text = value[field].as_str().unwrap_or_default();
+            for token in WORD.find_iter(text) {
+                let term = token.as_str().case_fold().collect::<String>();
+                let found = match russian_stem(&term) {
+                    Some(stem) if self.stems.contains(&stem) => matched.insert(stem),
+                    _ if self.terms.contains(&term) => matched.insert(term),
+                    _ => false,
+                };
+                title_match |= field == "title" && found;
+                if matched.len() >= required && (required == 1 || title_match || matched.len() >= 3)
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 
     fn snippet(&self, body: &str) -> String {
