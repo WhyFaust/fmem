@@ -996,7 +996,6 @@ fn desktop_root_retains_capture_grant_after_receiving_a_worker_result() {
     }
 }
 
-
 #[test]
 fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
     let f = Fixture::new();
@@ -1012,7 +1011,9 @@ fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
     assert_eq!(f.stop("draft", false), json!({}));
     assert_eq!(f.read("scarlet"), json!([]));
     let probe = f.hook(
-        "UserPromptSubmit", "fresh", "read-draft",
+        "UserPromptSubmit",
+        "fresh",
+        "read-draft",
         json!({"permission_mode":"plan","prompt":"scarlet"}),
     );
     assert!(!context(&probe).contains("scarlet"));
@@ -1029,7 +1030,9 @@ fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
     assert_eq!(records.as_array().unwrap().len(), 1);
     assert_ne!(records[0]["id"], old);
     let probe = f.hook(
-        "UserPromptSubmit", "fresh", "read-correction",
+        "UserPromptSubmit",
+        "fresh",
+        "read-correction",
         json!({"permission_mode":"plan","prompt":"amber retention"}),
     );
     let recalled = context(&probe);
@@ -1055,9 +1058,14 @@ fn incidental_overlap_does_not_inject_a_project_decision() {
             json!({"permission_mode":"plan","prompt":prompt}),
         )
     };
-    assert!(context(&plan("relevant", "Which archive validation is required?"))
-        .contains("Archive validation"));
-    assert!(!context(&plan("irrelevant", "What is the syntax for uploading a diagram?"))
-        .contains("Archive validation"));
+    assert!(
+        context(&plan("relevant", "Which archive validation is required?"))
+            .contains("Archive validation")
+    );
+    assert!(!context(&plan(
+        "irrelevant",
+        "What is the syntax for uploading a diagram?"
+    ))
+    .contains("Archive validation"));
     assert_eq!(f.read("uploading").as_array().unwrap().len(), 1);
 }
