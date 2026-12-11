@@ -10,26 +10,26 @@
 <rect x="193" y="108" width="13" height="13" rx="3" fill="#1558d1"/>
 <text x="57" y="120" fill="#172b46" font-size="15" font-weight="500">Чистый Codex</text>
 <text x="214" y="120" fill="#172b46" font-size="15" font-weight="500">Codex с fmem</text>
-<text x="36" y="170" fill="#172b46" font-size="16" font-weight="620">Поиск прошлых решений</text>
-<text x="36" y="189" fill="#4d5d76" font-size="13" font-weight="500">4 пар</text>
+<text x="36" y="170" fill="#172b46" font-size="16" font-weight="620">Поиск решений</text>
+<text x="36" y="189" fill="#4d5d76" font-size="13" font-weight="500">4 пары</text>
 <rect x="250" y="158" width="388.35" height="13" rx="4" fill="#728099"/>
 <text x="646.3455789473685" y="169" fill="#728099" font-size="13" font-weight="650">189 194</text>
 <rect x="250" y="178" width="98.56" height="13" rx="4" fill="#1558d1"/>
 <text x="356.555052631579" y="189" fill="#1558d1" font-size="13" font-weight="650">48 014</text>
 <text x="36" y="233" fill="#172b46" font-size="16" font-weight="620">Чтение файлов</text>
-<text x="36" y="252" fill="#4d5d76" font-size="13" font-weight="500">3 пар</text>
+<text x="36" y="252" fill="#4d5d76" font-size="13" font-weight="500">3 пары</text>
 <rect x="250" y="221" width="141.78" height="13" rx="4" fill="#728099"/>
 <text x="399.7793684210526" y="232" fill="#728099" font-size="13" font-weight="650">69 072</text>
 <rect x="250" y="241" width="170.28" height="13" rx="4" fill="#1558d1"/>
 <text x="428.2781052631579" y="252" fill="#1558d1" font-size="13" font-weight="650">82 956</text>
 <text x="36" y="296" fill="#172b46" font-size="16" font-weight="620">Правки</text>
-<text x="36" y="315" fill="#4d5d76" font-size="13" font-weight="500">3 пар</text>
+<text x="36" y="315" fill="#4d5d76" font-size="13" font-weight="500">3 пары</text>
 <rect x="250" y="284" width="202.65" height="13" rx="4" fill="#728099"/>
 <text x="460.6501578947368" y="295" fill="#728099" font-size="13" font-weight="650">98 727</text>
 <rect x="250" y="304" width="278.09" height="13" rx="4" fill="#1558d1"/>
 <text x="536.0864210526315" y="315" fill="#1558d1" font-size="13" font-weight="650">135 478</text>
 <text x="36" y="359" fill="#172b46" font-size="16" font-weight="620">Сохранение заметок</text>
-<text x="36" y="378" fill="#4d5d76" font-size="13" font-weight="500">2 пар</text>
+<text x="36" y="378" fill="#4d5d76" font-size="13" font-weight="500">2 пары</text>
 <rect x="250" y="347" width="300.74" height="13" rx="4" fill="#728099"/>
 <text x="558.7413157894737" y="358" fill="#728099" font-size="13" font-weight="650">146 515</text>
 <rect x="250" y="367" width="251.06" height="13" rx="4" fill="#1558d1"/>

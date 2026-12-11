@@ -192,7 +192,7 @@ Codex использует его штатно. В отчёт попадают �
 Запущены 24 попытки с настоящим Codex CLI 0.177.1, GPT-6.2 Sol (medium),
 на одном Linux-ПК, в новых профилях. Встроенная память Codex выключена
 в обеих группах. Измеряем плагин против Codex без памяти, а не сравниваем с
-собственной памятью Codex. Runtime [9f7032b](https://github.com/WhyFaust/fmem/commit/9f7032b648c205324a34468010bf9845aafaff01).
+собственной памятью Codex. Runtime до оптимизации записи: [9f7032b](https://github.com/WhyFaust/fmem/commit/9f7032b648c205324a34468010bf9845aafaff01).
 [Все счётчики](verification/codex-memory-quiet.json).
 
 | Сценарий | Все токены: чистый → fmem | Без кеша + выход: чистый → fmem | Правильные итоги: чистый → fmem |
