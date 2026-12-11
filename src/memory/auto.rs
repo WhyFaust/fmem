@@ -426,6 +426,41 @@ mod tests {
     }
 
     #[test]
+    fn waiting_for_one_project_does_not_hold_the_vault_lock() {
+        use std::time::{Duration, Instant};
+
+        let temporary = tempfile::tempdir().unwrap();
+        let root = temporary.path().canonicalize().unwrap();
+        let store = store(&root);
+        let vault = root.join("notes");
+        let repo = root.join("project");
+        fs::create_dir_all(vault.join(".obsidian")).unwrap();
+        fs::create_dir(&repo).unwrap();
+        let binding = store.setup(&vault, &repo, "pilot", None).unwrap();
+        let project = store.root(&binding).unwrap();
+        let held = io::lock(&project, &vault).unwrap();
+        let library = binding.root.join("Library.base");
+        fs::remove_file(&library).unwrap();
+
+        let (independent, resumed) = std::thread::scope(|scope| {
+            let setup = scope.spawn(|| store.setup(&vault, &repo, "pilot", None));
+            let deadline = Instant::now() + Duration::from_secs(8);
+            while !library.exists() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert!(
+                library.exists(),
+                "setup did not reach shared initialization"
+            );
+            let independent = io::lock_with_timeout(&vault, &vault, Duration::from_secs(2));
+            drop(held);
+            (independent, setup.join().unwrap())
+        });
+        assert!(independent.is_ok(), "project wait held the vault lock");
+        assert_eq!(resumed.unwrap().generation, binding.generation);
+    }
+
+    #[test]
     fn simultaneous_projects_use_existing_vault_and_keep_independent_records() {
         let temporary = tempfile::tempdir().unwrap();
         let root = temporary.path().canonicalize().unwrap();
