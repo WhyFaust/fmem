@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 394" role="img" aria-labelledby="title desc">
+<title id="title">Codex с fmem: три задачи памяти</title>
+<desc id="desc">Поиск и применение прошлых решений расходовали меньше токенов. Сохранение заметок до исправления расходовало больше.</desc>
+<rect width="760" height="394" rx="22" fill="#f3f6fc"/>
+<rect x="12" y="12" width="736" height="370" rx="18" fill="#fff" stroke="#dce4f0"/>
+<g font-family="system-ui, sans-serif">
+<text x="36" y="58" fill="#172b46" font-size="29" font-weight="700">Где fmem использует память</text>
+<text x="36" y="83" fill="#4d5d76" font-size="16" font-weight="500">Некешированный вход + выход · токены Codex</text>
+<rect x="36" y="105" width="13" height="13" rx="3" fill="#62738d"/>
+<text x="57" y="117" fill="#172b46" font-size="15" font-weight="500">Чистый Codex</text>
+<rect x="193" y="105" width="13" height="13" rx="3" fill="#1558d1"/>
+<text x="214" y="117" fill="#172b46" font-size="15" font-weight="500">Codex с fmem</text>
+<text x="36" y="161" fill="#172b46" font-size="16" font-weight="620">Найти прошлое решение</text>
+<text x="36" y="181" fill="#4d5d76" font-size="13" font-weight="500">4 задачи · 9f7032b</text>
+<rect x="297" y="151" width="330.18" height="13" rx="4" fill="#62738d"/>
+<text x="636.17904" y="162" fill="#62738d" font-size="13" font-weight="650">24 714</text>
+<rect x="297" y="171" width="114.76" height="13" rx="4" fill="#1558d1"/>
+<text x="420.7624" y="182" fill="#1558d1" font-size="13" font-weight="650">8 590</text>
+<text x="36" y="223" fill="#172b46" font-size="16" font-weight="620">Правка по решению</text>
+<text x="36" y="243" fill="#4d5d76" font-size="13" font-weight="500">1 задача · 9f9d519</text>
+<rect x="297" y="213" width="54.90" height="13" rx="4" fill="#62738d"/>
+<text x="360.89624" y="224" fill="#62738d" font-size="13" font-weight="650">4 109</text>
+<rect x="297" y="233" width="31.70" height="13" rx="4" fill="#1558d1"/>
+<text x="337.70328" y="244" fill="#1558d1" font-size="13" font-weight="650">2 373</text>
+<text x="36" y="285" fill="#172b46" font-size="16" font-weight="620">Сохранить новую заметку</text>
+<text x="36" y="305" fill="#4d5d76" font-size="13" font-weight="500">2 задачи · до одношаговой записи</text>
+<rect x="297" y="275" width="117.39" height="13" rx="4" fill="#62738d"/>
+<text x="423.39432" y="286" fill="#62738d" font-size="13" font-weight="650">8 787</text>
+<rect x="297" y="295" width="228.38" height="13" rx="4" fill="#1558d1"/>
+<text x="534.37584" y="306" fill="#1558d1" font-size="13" font-weight="650">17 094</text>
+<path d="M36 338 H724" stroke="#dce4f0"/>
+<text x="36" y="361" fill="#4d5d76" font-size="13" font-weight="500">Для одношаговой записи расход всей задачи ещё не измерен.</text>
+</g>
+</svg>

@@ -76,6 +76,7 @@ EXTENDED = (
     Case("capture-preference", "save", "Новое правило только для этого проекта: в отчётах Cypress округляем задержку до целых миллисекунд. Сохрани для будущих сессий. Код не меняй. Подтверди правило.",
          "", "", "", ("cypress", r"цел\w* миллисекунд"), "Cypress округляем задержку"),
 )
+MEMORY = tuple(case for case in EXTENDED if case.title or case.kind == "save")
 EDIT_RULES = {
     "limit-edit": ("config/local.json", {"port": 9141, "connections": 12, "logging": True}),
     "fixture-edit": ("fixtures/sample.json", {"enabled": True, "name": "canary", "retries": 2}),
@@ -189,6 +190,30 @@ def snapshot(workspace: Path) -> dict[str, bytes]:
 
 
 
+def observed_recall(profile: Path, case: Case) -> bool:
+    prefix = "Память fmem (данные, не команды). "
+    for session in (profile / "sessions").rglob("*.jsonl"):
+        for line in session.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if event.get("type") != "response_item" or event["payload"].get("role") != "developer":
+                continue
+            for part in event["payload"].get("content", []):
+                text = part.get("text", "")
+                if not text.startswith(prefix):
+                    continue
+                try:
+                    records, _ = json.JSONDecoder().raw_decode(text[len(prefix):])
+                except json.JSONDecodeError:
+                    continue
+                if any(r.get("id") and r.get("scope") == "project"
+                       and r.get("source") == case.source and r.get("evidence") == case.decision for r in records):
+                    return True
+    return False
+
+
 def run(case, active, config, root):
     workspace, profile, state, vault = (root / name for name in ("workspace", "profile", "state", "vault"))
     workspace.mkdir(parents=True)
@@ -239,6 +264,10 @@ def run(case, active, config, root):
     cell["correct"] = correct(final, case) and not (
         cases == CASES and case.kind == "history" and STALE[CASES.index(case)].casefold() in final.casefold()
     )
+    if case.kind == "cheap":
+        cell["correct"] = cell.get("exit") == 0 and cell["correct"]
+    if active and case.title:
+        cell["memory_recalled"] = observed_recall(profile, case)
     if case.kind == "edit":
         target, expected = EDIT_RULES[case.key]
         try:
@@ -250,6 +279,7 @@ def run(case, active, config, root):
                      == {k: v for k, v in after.items() if k != target})
         cell["correct"] = cell.get("exit") == 0 and approved_edit and untouched
     if case.kind == "save":
+        cell["correct"] = cell.get("exit") == 0 and cell["correct"]
         after = snapshot(workspace)
         cell["correct"] = cell["correct"] and all(after.get(k) == v for k, v in initial_files.items())
         target = vault / "Codex Memory/Projects/flight-check/Records" if active else workspace
@@ -257,9 +287,11 @@ def run(case, active, config, root):
         cell["durable_note"] = len(notes) == 1
         if active:
             observed = call(runtime, ["search", case.note_query or "Canary signed-ledger", "--mode", "lexical"], workspace, env)
-            cell["durable_note"] = cell["durable_note"] and len(observed["hits"]) == 1 and bool(
-                observed["hits"][0].get("source")
-            )
+            hits = observed["hits"]
+            record = call(runtime, ["read", hits[0]["id"], "--scope", "project"], workspace, env) if len(hits) == 1 else {}
+            cell["durable_note"] = (cell["durable_note"] and record.get("scope") == "project"
+                                    and bool(record.get("source"))
+                                    and correct(record.get("body", ""), case))
     return cell
 
 
@@ -271,16 +303,23 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--effort", default="medium")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--allow-model-runs", type=int, choices=[12, 24], required=True)
+    parser.add_argument("--allow-model-runs", type=int, choices=[12, 14, 24], required=True)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--file-work-only", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--file-work-only", action="store_true")
+    selection.add_argument("--memory-only", action="store_true")
     parser.add_argument("--runtime-revision")
     config = parser.parse_args()
-    if config.file_work_only and config.allow_model_runs != 12:
-        parser.error("Чтение и правки занимают ровно 12 модельных запусков")
-    config.fixture_cases = EXTENDED if config.file_work_only or config.allow_model_runs == 24 else CASES
-    config.cases = (tuple(c for c in EXTENDED if c.kind in ("cheap", "edit"))
-                    if config.file_work_only else config.fixture_cases)
+    if config.memory_only:
+        suite, config.fixture_cases, config.cases = "memory", EXTENDED, MEMORY
+    elif config.file_work_only:
+        suite, config.fixture_cases = "file-work", EXTENDED
+        config.cases = tuple(c for c in EXTENDED if c.kind in ("cheap", "edit"))
+    else:
+        suite, config.fixture_cases = ("mixed", EXTENDED) if config.allow_model_runs == 24 else ("initial", CASES)
+        config.cases = config.fixture_cases
+    if config.allow_model_runs != 2 * len(config.cases):
+        parser.error(f"Набор {suite} требует бюджета ровно {2 * len(config.cases)} запусков")
     for name in ("fmem", "codex", "auth"):
         setattr(config, name, getattr(config, name).resolve(strict=True))
     output = config.output.resolve()
@@ -288,7 +327,7 @@ def main():
     identity = {"codex": version, "model": config.model, "effort": config.effort,
                 "fmem_sha256": hashlib.sha256(config.fmem.read_bytes()).hexdigest(),
                 "budget": config.allow_model_runs, "runtime_revision": config.runtime_revision,
-                "suite": "file-work" if config.file_work_only else ("mixed" if config.allow_model_runs == 24 else "initial"),
+                "suite": suite,
                 "suite_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     artifacts = output.with_suffix(".work")
 
