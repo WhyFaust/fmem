@@ -964,9 +964,10 @@ fn inline_stage_accepts_only_its_exact_tool_command() {
         .state
         .join("codex-turn-locks")
         .join(format!("{}.lock", &grant[..2]));
-    let mut permissions = fs::metadata(&lock).unwrap().permissions();
-    permissions.set_readonly(true);
-    fs::set_permissions(&lock, permissions).unwrap();
+    let original = fs::metadata(&lock).unwrap().permissions();
+    let mut readonly = original.clone();
+    readonly.set_readonly(true);
+    fs::set_permissions(&lock, readonly).unwrap();
     let receipt = f.call(&["codex", "stage", "--turn", grant, "--json", &raw], None);
     assert_eq!(receipt["fmem_stage"]["json"], raw);
     let quoted = if cfg!(windows) {
@@ -988,15 +989,7 @@ fn inline_stage_accepts_only_its_exact_tool_command() {
     };
     assert_eq!(notify(&format!("{cmd}; true")), json!({}));
     assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 0);
-    let mut permissions = fs::metadata(&lock).unwrap().permissions();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        permissions.set_mode(0o600);
-    }
-    #[cfg(windows)]
-    permissions.set_readonly(false);
-    fs::set_permissions(&lock, permissions).unwrap();
+    fs::set_permissions(&lock, original).unwrap();
     assert_eq!(notify(&cmd), json!({}));
     assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 1);
     assert_eq!(f.read("topaz"), json!([]));
