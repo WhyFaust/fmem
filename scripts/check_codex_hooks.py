@@ -19,17 +19,18 @@ from pathlib import Path
 from uuid import uuid4
 
 from fixtures.codex_app_server import AppServer
+from package import MARKETPLACE, plugin_source, zip_marketplace
 
 MODEL = "gpt-5.4"
 PLUGIN = "fmem@fmem"
 FINAL = "Отчёты о прогонах прикладываем к задаче."
 SEED = "Артефакты прогонов"
-STAGE_FILE = "АБСОЛЮТНЫЙ_ПУТЬ"
+STAGE_DATA = "JSON"
 GRANT = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{32}")
 QUOTED = r"'(?:[^'\r\n]|'\\'')+'"
 STAGE = re.compile(
     rf"({QUOTED} --state-dir {QUOTED} --project-dir {QUOTED} "
-    rf"codex stage --turn {GRANT.pattern} --file {QUOTED})"
+    rf"codex stage --turn {GRANT.pattern} --json {QUOTED})"
 )
 EXPECTED_HOOKS = {"sessionStart", "userPromptSubmit", "subagentStart", "postToolUse", "stop", "subagentStop", "interrupt"}
 
@@ -43,7 +44,7 @@ def encode(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def literal(value: Path) -> str:
+def literal(value: str | Path) -> str:
     return "'" + str(value).replace("'", "'\\''") + "'"
 
 
@@ -81,7 +82,6 @@ class Scenario:
     errors: list[str] = field(default_factory=list)
     waiting: threading.Event = field(default_factory=threading.Event)
     release: threading.Event = field(default_factory=threading.Event)
-    stage_file: Path | None = None
     staged_stdout: str | None = None
     initial_outbox: dict[str, tuple[str, str, int]] = field(default_factory=dict)
 
@@ -111,6 +111,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
             require(0 < size <= 2_000_000, "Слишком большой запрос к локальному провайдеру")
             request = json.loads(self.rfile.read(size))
             index = len(scenario.requests)
+            require(index < len(scenario.steps), "Codex запросил лишний ответ модели")
             step = scenario.steps[index]
             scenario.requests.append(request)
             if index and scenario.steps[index - 1] == "stage":
@@ -142,13 +143,12 @@ class ResponsesHandler(BaseHTTPRequestHandler):
             "--turn",
         ]
         require(command[:-3] == expected and GRANT.fullmatch(command[-3]) is not None
-                and command[-2:] == ["--file", STAGE_FILE],
+                and command[-2:] == ["--json", STAGE_DATA],
                 "Хук передал неверный путь runtime или грант")
         tools = self.tools(request)
         name = next((name for name in ("exec_command", "shell_command", "shell") if name in tools), None)
         require(name is not None, f"Codex не предложил провайдеру командный инструмент: {list(tools)}")
-        assert scenario.stage_file is not None
-        shell = commands[-1].removesuffix(literal(Path(STAGE_FILE))) + literal(scenario.stage_file)
+        shell = commands[-1].removesuffix(literal(STAGE_DATA)) + literal(encode(scenario.payload))
         namespace, tool = tools[name]
         parameters = tool["parameters"]["properties"]
         args = {"cmd" if "cmd" in parameters else "command": shell}
@@ -189,16 +189,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
                 except json.JSONDecodeError:
                     continue
                 stage = receipt.get("fmem_stage", {})
-                if receipt.get("validated") is True and stage.get("file") == str(scenario.stage_file):
-                    canonical = stage["request"]
-                    if "operations" in scenario.payload:
-                        item = canonical["operations"][0]
-                        expected = scenario.payload["operations"][0]
-                        require(item["operation_id"].startswith("codex:")
-                                and {key: item[key] for key in expected} == expected,
-                                "Квитанция staging изменила UTF-8 запрос")
-                    else:
-                        require(canonical == scenario.payload, "Неверная квитанция skip")
+                if receipt.get("validated") is True and stage.get("json") == encode(scenario.payload):
                     scenario.staged_stdout = line
                     break
         require(scenario.staged_stdout is not None,
@@ -207,8 +198,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
         require(observed.get("phase") == "stage" and observed.get("staged") == 1,
                 f"PostToolUse не принял staging до Stop: {observed}")
         require(outbox(self.server.state) == scenario.initial_outbox, "Staging применил операцию до Stop")
-        assert scenario.stage_file is not None
-        scenario.stage_file.unlink()
+        require(not list(self.server.workspace.glob("*.json")), "Staging создал временный файл")
 
     @staticmethod
     def final() -> dict:
@@ -353,14 +343,43 @@ def call(executable: Path, args: list[str], workspace: Path, env: dict[str, str]
 def install_plugin(binary: Path, codex: Path, workspace: Path, env: dict[str, str], root: Path) -> Path:
     repository = Path(__file__).resolve().parents[1]
     package = root / "package"
-    package.mkdir()
-    for name in (".codex-plugin", ".agents", "hooks"):
-        shutil.copytree(repository / name, package / name)
+    shutil.copytree(plugin_source(repository), package)
+    marketplace = package / MARKETPLACE
+    marketplace.parent.mkdir(parents=True)
+    marketplace.write_text(zip_marketplace(repository), encoding="utf-8")
     shutil.copy2(binary, package / "fmem")
     installed = call(binary, ["codex", "install", "--package", str(package), "--codex", str(codex)], workspace, env)
     require(installed["plugin"].get("plugin", PLUGIN) == PLUGIN, "Codex установил другой плагин")
     return (Path(installed["plugin"]["installedPath"]) / "fmem").resolve(strict=True)
 
+
+
+def install_git_plugin(codex: Path, workspace: Path, env: dict[str, str], root: Path,
+                       source_ref: str | None = None) -> Path:
+    upstream = "https://github.com/WhyFaust/fmem.git"
+    if source_ref is None:
+        source = Path(__file__).resolve().parents[1]
+        mirror = root / "git mirror"
+        plugin = plugin_source(source)
+        shutil.copytree(plugin, mirror / plugin.relative_to(source))
+        marketplace = mirror / MARKETPLACE
+        marketplace.parent.mkdir(parents=True)
+        shutil.copyfile(source / MARKETPLACE, marketplace)
+        for args in (
+            ["init", "--quiet", "-b", "main"],
+            ["add", "."],
+            ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+             "commit", "--quiet", "-m", "Exact source package"],
+        ):
+            subprocess.run(["git", *args], cwd=mirror, env=env, check=True, timeout=15)
+        with (Path(env["HOME"]) / ".gitconfig").open("a", encoding="utf-8") as file:
+            file.write(f'[url "{mirror.as_uri()}"]\n    insteadOf = {upstream}\n')
+    call(codex, ["plugin", "marketplace", "add", upstream, "--ref", source_ref or "main", "--json"], workspace, env)
+    package = Path(call(codex, ["plugin", "add", PLUGIN, "--json"], workspace, env)["installedPath"])
+    require(not (package / ".git").exists(), "Служебные данные Git попали в установленный пакет")
+    require((package / "launchers/fmem.sh").is_file() and not (package / "fmem").exists(),
+            "Установленная Git-копия должна содержать launcher, но не бинарник")
+    return package
 
 def list_hooks(server: AppServer, workspace: Path, deadline: float) -> list[dict]:
     groups = server.request("hooks/list", {"cwds": [str(workspace)]}, deadline)["data"]
@@ -411,9 +430,6 @@ def run_turn(server: AppServer, provider: ResponsesProvider, scenario: Scenario,
              prompt: str = "Артефакты прогонов: уточни, куда прикладывать результаты проверки.") -> Turn:
     provider.scenario = scenario
     scenario.initial_outbox = outbox(provider.state)
-    if "stage" in scenario.steps:
-        scenario.stage_file = workspace / f"память {uuid4().hex}.json"
-        scenario.stage_file.write_text(encode(scenario.payload), encoding="utf-8")
     deadline = time.monotonic() + 45
     if thread is None:
         started = server.request("thread/start", {
@@ -482,12 +498,12 @@ def hook_runs(turn: Turn, event: str) -> list[dict]:
     return [hook for hook in turn.hooks if hook["eventName"] == event and hook["source"] == "plugin"]
 
 
-def assert_context(turn: Turn, scenario: Scenario, seed_id: str, *, stage: bool) -> None:
+def assert_context(turn: Turn, scenario: Scenario, record_id: str, *, stage: bool, title: str = SEED) -> None:
     prompts = [hook for hook in hook_runs(turn, "userPromptSubmit") if hook["executionMode"] == "sync"]
     require(len(prompts) == 1 and prompts[0]["status"] == "completed",
             f"App-server не подтвердил UserPromptSubmit fmem: {prompts}")
     context = "\n".join(model_inputs(scenario.requests[0]))
-    require("Память fmem" in context and SEED in context and seed_id in context,
+    require("Память fmem" in context and title in context and record_id in context,
             "Провайдер не получил контекст из уже сохранённой записи")
     require(bool(STAGE.search(context)) == stage, "Неверная доступность staging в режиме хода")
 
@@ -498,14 +514,10 @@ def assert_final(turn: Turn) -> None:
             "Служебный вывод попал в ответы или отсутствует итоговый ответ")
 
 
-def assert_recovery(turn: Turn) -> None:
+def assert_quiet_stop(turn: Turn) -> None:
     stops = hook_runs(turn, "stop")
-    recovery = [
-        item for hook in stops for item in hook.get("entries", [])
-        if isinstance(item["text"], str) and STAGE.search(item["text"])
-    ]
-    require(len(stops) == 2 and len(recovery) == 1,
-            f"Ожидались два Stop и ровно одно внутреннее восстановление: {[hook['status'] for hook in stops]}")
+    require([hook["status"] for hook in stops] == ["completed"],
+            f"Stop не должен запрашивать повторный ответ: {[hook['status'] for hook in stops]}")
 
 
 def assert_staged(turn: Turn, scenario: Scenario) -> None:
@@ -525,7 +537,7 @@ def outbox(state: Path) -> dict[str, tuple[str, str, int]]:
     }
 
 
-def assert_applied(before: dict, state: Path, records: Path, title: str, turn: Turn) -> None:
+def assert_applied(before: dict, state: Path, records: Path, title: str, turn: Turn) -> str:
     after = outbox(state)
     created = after.keys() - before.keys()
     require(len(created) == 1, f"Stop должен сохранить одну операцию, получено {len(created)}")
@@ -536,9 +548,10 @@ def assert_applied(before: dict, state: Path, records: Path, title: str, turn: T
     note = matches[0].read_text(encoding="utf-8")
     require(all(value in note for value in (title, "Результаты прогона", turn.id, turn.thread)),
             "Markdown потерял UTF-8 содержание или данные сессии и хода")
+    return id
 
 
-def check(binary: Path, codex: Path, root: Path) -> None:
+def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
     workspace = root / "workspace"
     state = root / "state"
     profile = root / "codex"
@@ -548,7 +561,14 @@ def check(binary: Path, codex: Path, root: Path) -> None:
     env = fixture_environment(root, profile, state)
     with ResponsesProvider(("127.0.0.1", 0), ResponsesHandler) as provider:
         configure(profile, env, workspace, state, provider.server_port)
-        installed = install_plugin(binary, codex, workspace, env, root)
+        if git:
+            package = install_git_plugin(codex, workspace, env, root)
+            version = json.loads((package / ".codex-plugin/plugin.json").read_bytes())["version"]
+            installed = profile / "fmem/runtime" / version / "x86_64-unknown-linux-gnu" / "fmem"
+            installed.parent.mkdir(parents=True)
+            shutil.copy2(binary, installed)
+        else:
+            installed = install_plugin(binary, codex, workspace, env, root)
         trust_hooks(codex, workspace, env, root, profile)
         provider.binary, provider.state, provider.workspace, provider.env = installed, state, workspace, env
         provider.scenario = Scenario((), {})
@@ -570,6 +590,18 @@ def check(binary: Path, codex: Path, root: Path) -> None:
                         "Доверие к установленным хукам не применилось")
 
                 before = outbox(state)
+                (workspace / "README.md").write_text("Локальный запуск: fixturectl start.", encoding="utf-8")
+                direct = Scenario(("final",), {})
+                turn = run_turn(server, provider, direct, workspace,
+                                prompt="Найди в README команду локального запуска.")
+                seen = "\n".join(model_inputs(direct.requests[0]))
+                require("codex stage --turn" not in seen and "Память fmem" not in seen,
+                        "fmem добавил контекст к самостоятельному чтению файла")
+                assert_quiet_stop(turn)
+                assert_final(turn)
+                require(outbox(state) == before, "Чтение файла изменило журнал")
+                print("README: нет контекста памяти, повторного ответа и записей", flush=True)
+
                 plan = Scenario(("final",), {})
                 turn = run_turn(server, provider, plan, workspace, mode="plan")
                 assert_context(turn, plan, seed_id, stage=False)
@@ -577,34 +609,24 @@ def check(binary: Path, codex: Path, root: Path) -> None:
                 require(outbox(state) == before, "Ход в Plan изменил журнал записей")
                 print("Plan: recall передан, новых операций нет", flush=True)
 
-                ignored = Scenario(("final", "final"), {})
+                ignored = Scenario(("final",), {})
                 turn = run_turn(server, provider, ignored, workspace)
                 assert_context(turn, ignored, seed_id, stage=True)
-                assert_recovery(turn)
+                assert_quiet_stop(turn)
                 assert_final(turn)
                 require(outbox(state) == before, "Несохранённый ход изменил журнал")
-                print("Stop: забытая запись получила одну попытку восстановления", flush=True)
+                print("Stop: обычное чтение завершилось одним ответом без записи", flush=True)
 
-                normal_title = "Условия прикрепления отчёта"
+                normal_title = "Политика андеррайтинга"
                 normal = Scenario(("stage", "final"), staged_candidate(normal_title))
                 turn = run_turn(server, provider, normal, workspace)
                 assert_context(turn, normal, seed_id, stage=True)
                 assert_staged(turn, normal)
                 assert_final(turn)
                 require(len(hook_runs(turn, "stop")) == 1, "В обычном ходе ожидался один Stop")
-                assert_applied(before, state, records, normal_title, turn)
+                saved_id = assert_applied(before, state, records, normal_title, turn)
+                original_thread = turn.thread
                 print("Stop: auto staging применён один раз", flush=True)
-
-                before = outbox(state)
-                restored_title = "Проверка статуса отчёта"
-                restored = Scenario(("final", "stage", "final"), staged_candidate(restored_title))
-                turn = run_turn(server, provider, restored, workspace)
-                assert_context(turn, restored, seed_id, stage=True)
-                assert_staged(turn, restored)
-                assert_recovery(turn)
-                assert_final(turn)
-                assert_applied(before, state, records, restored_title, turn)
-                print("Stop: staging из внутреннего восстановления применён один раз", flush=True)
 
                 before = outbox(state)
                 cancelled_title = "Отмена перед завершением"
@@ -614,12 +636,23 @@ def check(binary: Path, codex: Path, root: Path) -> None:
                 assert_staged(turn, cancelled)
                 require(bool(hook_runs(turn, "interrupt")), "App-server не запустил Interrupt fmem")
                 require(outbox(state) == before, "Interrupt применил staged операцию")
-                skipped = Scenario(("stage", "final"), {"action": "skip"})
+                skipped = Scenario(("final",), {})
                 after = run_turn(server, provider, skipped, workspace, thread=turn.thread)
-                assert_staged(after, skipped)
+                assert_quiet_stop(after)
                 assert_final(after)
                 require(outbox(state) == before, "Обычный Stop применил отменённую запись")
                 print("Interrupt: staged запись отменена и не воспроизводится", flush=True)
+            with AppServer(codex, workspace, env, root / "restart.log") as server:
+                server.initialize(time.monotonic() + 30)
+                before = outbox(state)
+                fresh = Scenario(("final",), {})
+                turn = run_turn(server, provider, fresh, workspace, mode="plan",
+                                prompt="Уточни политику андеррайтинга.")
+                require(turn.thread != original_thread, "Проверка должна открыть новый чат")
+                assert_context(turn, fresh, saved_id, stage=False, title=normal_title)
+                assert_final(turn)
+                require(outbox(state) == before, "Чтение из нового чата изменило журнал")
+                print("Restart: новый чат получил запись, сохранённую через Stop", flush=True)
         finally:
             provider.scenario.release.set()
             provider.shutdown()
@@ -640,14 +673,15 @@ def main() -> int:
     parser.add_argument("--codex", type=Path, default=Path(shutil.which("codex") or "codex"), help="путь к бинарнику Codex")
     parser.add_argument("--scratch-dir", type=Path, default=os.environ.get("RUNNER_TEMP"),
                         help="каталог для временного тестового профиля вне репозитория")
+    parser.add_argument("--git", action="store_true", help="проверить Git-плагин с подготовленным кэшем")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="fmem-codex-hooks-", dir=args.scratch_dir) as temporary:
         root = Path(temporary).resolve()
         try:
-            check(args.fmem.resolve(strict=True), args.codex.resolve(strict=True), root)
+            check(args.fmem.resolve(strict=True), args.codex.resolve(strict=True), root, git=args.git)
         except (RuntimeError, TimeoutError, OSError, ValueError, KeyError, AssertionError, subprocess.SubprocessError) as exc:
             print("Проверка хуков Codex завершилась ошибкой: " + GRANT.sub("<grant>", str(exc)[:2200]), file=sys.stderr)
-            for log in (root / "discovery.log", root / "codex.log"):
+            for log in (root / "discovery.log", root / "codex.log", root / "restart.log"):
                 if log.is_file():
                     tail = log.read_text(encoding="utf-8", errors="replace")[-2600:].strip()
                     if tail:

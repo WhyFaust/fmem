@@ -465,26 +465,26 @@ impl Store {
         if !io::directory(&vault.join(".obsidian"), false, false)? {
             return Err("Selected directory is not an Obsidian vault".into());
         }
-        let _vault_lock = io::lock(&vault, &vault)?;
+        let vault_lock = io::lock(&vault, &vault)?;
         let root = vault.join("Codex Memory");
         io::directory(&root, true, false)?;
         let home = io::read(&root.join("Home.md"))?;
-        if home.is_some() || fs::read_dir(&root).map_err(io::err)?.next().is_some() {
-            self.check_home(&root)?;
+        if (home.is_some() || fs::read_dir(&root).map_err(io::err)?.next().is_some())
+            && !views::marker(home.as_deref(), "fstack_memory_home: 1")
+        {
+            return Err("Invalid memory home".into());
         }
         super::shared::check_setup(&root)?;
         for relative in views::VAULT_FILES {
-            if *relative != "Home.md" {
-                self.check_home(&root)?;
-            }
             let path = root.join(relative);
-            io::directory(path.parent().unwrap(), true, false)?;
             let text = views::asset(relative)?;
             if *relative == "Home.md" && !views::marker(Some(text), "fstack_memory_home: 1") {
                 return Err("Invalid memory home marker".into());
             }
             io::write(&path, text, false, None)?;
-            self.check_home(&root)?;
+            if *relative == "Home.md" {
+                self.check_home(&root)?;
+            }
         }
         let project = match owner {
             Some(owner) => auto::claim_project(&root, project, owner)?,
@@ -509,9 +509,11 @@ impl Store {
         };
         let p = self.root(&b)?;
         io::directory(&p, true, false)?;
-        let _lock = io::lock(&p, &vault)?;
         views::ensure_hub(&b.root)?;
-        let _ = views::ensure_library(&b.root);
+        views::ensure_interface(&vault);
+        drop(vault_lock);
+
+        let _lock = io::lock(&p, &vault)?;
         if views::current_page(&p)?.is_none() {
             let page = views::project_page(&p);
             if io::file(&page)? || io::file(&p.join("Project.md"))? {
@@ -535,7 +537,6 @@ impl Store {
             settings_json["generation"] = json!(generation);
         }
         io::write(settings, &settings_json.to_string(), true, None)?;
-        views::ensure_interface(&vault);
         Ok(b)
     }
     pub fn statuses(&self, root: &Path) -> Result<(BTreeMap<String, Fields>, BTreeSet<String>)> {

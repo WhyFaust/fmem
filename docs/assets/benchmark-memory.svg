@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 440" role="img" aria-labelledby="title desc">
+<title id="title">Токены Codex с fmem и без него</title>
+<desc id="desc">Найти прошлое решение: 20 773 без fmem и 8 626 с fmem. Применить прошлое решение: 9 007 без fmem и 2 488 с fmem. Сохранить новую заметку: 17 184 без fmem и 9 174 с fmem. Токены входа без кеша плюс токены ответа.</desc>
+<rect width="680" height="440" rx="21" fill="#ffffff" stroke="#dce4f0"/>
+<g font-family="system-ui, sans-serif">
+<text x="32" y="53" fill="#172b46" font-size="28" font-weight="720" text-anchor="start">Токены Codex с fmem и без него</text>
+<text x="32" y="82" fill="#465873" font-size="17" font-weight="500" text-anchor="start">Вход без кеша + выход · 7 парных задач</text>
+<rect x="32" y="105" width="13" height="13" rx="4" fill="#586b86"/>
+<text x="53" y="117" fill="#172b46" font-size="15" font-weight="500" text-anchor="start">Codex без fmem</text>
+<rect x="200" y="105" width="13" height="13" rx="4" fill="#1254c3"/>
+<text x="221" y="117" fill="#172b46" font-size="15" font-weight="500" text-anchor="start">Codex с fmem</text>
+<path d="M32 142 H648" stroke="#e7edf5"/>
+<text x="32" y="166" fill="#172b46" font-size="18" font-weight="650" text-anchor="start">Найти прошлое решение</text>
+<text x="648" y="166" fill="#465873" font-size="14" font-weight="500" text-anchor="end">4 задачи</text>
+<rect x="32" y="178" width="520.0" height="12" rx="4" fill="#586b86"/>
+<text x="561.0" y="189" fill="#586b86" font-size="15" font-weight="650" text-anchor="start">20 773</text>
+<rect x="32" y="200" width="215.93" height="12" rx="4" fill="#1254c3"/>
+<text x="256.93" y="211" fill="#1254c3" font-size="15" font-weight="650" text-anchor="start">8 626</text>
+<path d="M32 237 H648" stroke="#e7edf5"/>
+<text x="32" y="261" fill="#172b46" font-size="18" font-weight="650" text-anchor="start">Применить прошлое решение</text>
+<text x="648" y="261" fill="#465873" font-size="14" font-weight="500" text-anchor="end">1 задача</text>
+<rect x="32" y="273" width="225.47" height="12" rx="4" fill="#586b86"/>
+<text x="266.47" y="284" fill="#586b86" font-size="15" font-weight="650" text-anchor="start">9 007</text>
+<rect x="32" y="295" width="62.28" height="12" rx="4" fill="#1254c3"/>
+<text x="103.28" y="306" fill="#1254c3" font-size="15" font-weight="650" text-anchor="start">2 488</text>
+<path d="M32 332 H648" stroke="#e7edf5"/>
+<text x="32" y="356" fill="#172b46" font-size="18" font-weight="650" text-anchor="start">Сохранить новую заметку</text>
+<text x="648" y="356" fill="#465873" font-size="14" font-weight="500" text-anchor="end">2 задачи</text>
+<rect x="32" y="368" width="430.16" height="12" rx="4" fill="#586b86"/>
+<text x="471.16" y="379" fill="#586b86" font-size="15" font-weight="650" text-anchor="start">17 184</text>
+<rect x="32" y="390" width="229.65" height="12" rx="4" fill="#1254c3"/>
+<text x="270.65" y="401" fill="#1254c3" font-size="15" font-weight="650" text-anchor="start">9 174</text>
+</g>
+</svg>

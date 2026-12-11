@@ -59,11 +59,11 @@ def verify(binary: Path, codex: Path, model: Path, runtime: Path, root: Path, sa
                 server.initialize(time.monotonic() + 30)
 
                 def submit(query: str, mode: str = "default") -> tuple[str, dict]:
-                    scenario = hooks.Scenario(("final",) if mode == "plan" else ("final", "final"), {})
+                    scenario = hooks.Scenario(("final",), {})
                     turn = hooks.run_turn(server, provider, scenario, workspace, mode=mode, prompt=query)
                     hooks.assert_final(turn)
                     if mode == "default":
-                        hooks.assert_recovery(turn)
+                        hooks.assert_quiet_stop(turn)
                     sync = [run for run in hooks.hook_runs(turn, "userPromptSubmit") if run["executionMode"] == "sync"]
                     hooks.require(len(sync) == 1 and sync[0]["status"] == "completed", "Не завершился синхронный recall")
                     return "\n".join(hooks.model_inputs(scenario.requests[0])), sync[0]

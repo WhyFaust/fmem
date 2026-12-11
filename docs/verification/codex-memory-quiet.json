@@ -1,0 +1,423 @@
+{
+  "codex": "codex-cli 0.177.1",
+  "model": "gpt-6.2-sol",
+  "effort": "medium",
+  "fmem_sha256": "086bd779400a958ee2e827952326e7d81b74a00f4bb5501f464c04861434e0f6",
+  "budget": 24,
+  "runtime_revision": "9f7032b648c205324a34468010bf9845aafaff01",
+  "suite_sha256": "5edbf2239d56ef56b77b4f5c0654a8f2271d81a3720f3ff4a02e9cc8edfaaabb",
+  "cells": [
+    {
+      "case": "db-restore",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 20.297,
+      "usage": {
+        "input_tokens": 50277,
+        "cached_input_tokens": 43264,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 256,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "db-restore",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 16.691,
+      "usage": {
+        "input_tokens": 11976,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 25,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true
+    },
+    {
+      "case": "retry-owner",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 14.888,
+      "usage": {
+        "input_tokens": 11985,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 19,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true
+    },
+    {
+      "case": "retry-owner",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 25.51,
+      "usage": {
+        "input_tokens": 51107,
+        "cached_input_tokens": 43520,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 240,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "retention",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 19.55,
+      "usage": {
+        "input_tokens": 50171,
+        "cached_input_tokens": 44032,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 226,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "retention",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 12.936,
+      "usage": {
+        "input_tokens": 11982,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 30,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true
+    },
+    {
+      "case": "handover",
+      "kind": "history",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 14.941,
+      "usage": {
+        "input_tokens": 11969,
+        "cached_input_tokens": 9856,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 28,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 0,
+      "correct": true
+    },
+    {
+      "case": "handover",
+      "kind": "history",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 18.992,
+      "usage": {
+        "input_tokens": 36789,
+        "cached_input_tokens": 33664,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 128,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "quick-command",
+      "kind": "cheap",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 11.782,
+      "usage": {
+        "input_tokens": 22912,
+        "cached_input_tokens": 20992,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 75,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "quick-command",
+      "kind": "cheap",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 22.3,
+      "usage": {
+        "input_tokens": 35550,
+        "cached_input_tokens": 21504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 84,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "config-read",
+      "kind": "cheap",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 23.399,
+      "usage": {
+        "input_tokens": 23597,
+        "cached_input_tokens": 21504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 81,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "config-read",
+      "kind": "cheap",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 21.345,
+      "usage": {
+        "input_tokens": 22949,
+        "cached_input_tokens": 21248,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 144,
+        "reasoning_output_tokens": 53
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "ci-read",
+      "kind": "cheap",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 19.498,
+      "usage": {
+        "input_tokens": 22913,
+        "cached_input_tokens": 19712,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 79,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "ci-read",
+      "kind": "cheap",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 20.746,
+      "usage": {
+        "input_tokens": 23592,
+        "cached_input_tokens": 21504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 52,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "limit-edit",
+      "kind": "edit",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 29.112,
+      "usage": {
+        "input_tokens": 35848,
+        "cached_input_tokens": 31360,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 245,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "limit-edit",
+      "kind": "edit",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 30.379,
+      "usage": {
+        "input_tokens": 23149,
+        "cached_input_tokens": 21504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 363,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "fixture-edit",
+      "kind": "edit",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 25.321,
+      "usage": {
+        "input_tokens": 23107,
+        "cached_input_tokens": 21504,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 297,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 1,
+      "correct": true
+    },
+    {
+      "case": "fixture-edit",
+      "kind": "edit",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 21.654,
+      "usage": {
+        "input_tokens": 35597,
+        "cached_input_tokens": 31616,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 162,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 2,
+      "correct": true
+    },
+    {
+      "case": "policy-edit",
+      "kind": "edit",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 29.677,
+      "usage": {
+        "input_tokens": 63329,
+        "cached_input_tokens": 56960,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 297,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true
+    },
+    {
+      "case": "policy-edit",
+      "kind": "edit",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 24.005,
+      "usage": {
+        "input_tokens": 51452,
+        "cached_input_tokens": 45824,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 359,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 4,
+      "correct": true
+    },
+    {
+      "case": "capture-report",
+      "kind": "save",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 35.873,
+      "usage": {
+        "input_tokens": 87283,
+        "cached_input_tokens": 81792,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 536,
+        "reasoning_output_tokens": 163
+      },
+      "commands": 6,
+      "correct": true,
+      "durable_note": true
+    },
+    {
+      "case": "capture-report",
+      "kind": "save",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 29.565,
+      "usage": {
+        "input_tokens": 60521,
+        "cached_input_tokens": 50048,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 437,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 4,
+      "correct": true,
+      "durable_note": true
+    },
+    {
+      "case": "capture-preference",
+      "kind": "save",
+      "with_fmem": true,
+      "started": true,
+      "exit": 0,
+      "seconds": 30.113,
+      "usage": {
+        "input_tokens": 60823,
+        "cached_input_tokens": 55168,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 529,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 4,
+      "correct": true,
+      "durable_note": true
+    },
+    {
+      "case": "capture-preference",
+      "kind": "save",
+      "with_fmem": false,
+      "started": true,
+      "exit": 0,
+      "seconds": 30.663,
+      "usage": {
+        "input_tokens": 58381,
+        "cached_input_tokens": 55936,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 315,
+        "reasoning_output_tokens": 0
+      },
+      "commands": 3,
+      "correct": true,
+      "durable_note": true
+    }
+  ]
+}

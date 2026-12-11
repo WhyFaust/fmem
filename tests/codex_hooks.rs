@@ -262,7 +262,7 @@ fn ordinary_turn_stages_once_recalls_then_skips_quietly() {
 }
 
 #[test]
-fn stop_recovery_is_once_and_stage_requires_source() {
+fn unstaged_turn_closes_without_reprompt_and_stage_requires_source() {
     let f = Fixture::new();
     let start = f.start("omitted", "Review the result");
     let input = batch("No evidence");
@@ -278,15 +278,15 @@ fn stop_recovery_is_once_and_stage_requires_source() {
         )
         .status
         .success());
-    let retry = f.stop("omitted", false);
-    assert_eq!(retry["decision"], "block");
-    assert_eq!(
-        token(retry["reason"].as_str().unwrap()),
-        token(context(&start))
-    );
     assert_eq!(f.stop("omitted", false), json!({}));
+    assert!(!f
+        .run(
+            &["codex", "stage", "--turn", token(context(&start))],
+            Some(&input)
+        )
+        .status
+        .success());
     assert_eq!(f.stop("omitted", true), json!({}));
-    assert_eq!(f.stop("omitted", false), json!({}));
     assert_eq!(f.read("evidence"), json!([]));
 }
 
@@ -367,7 +367,7 @@ fn delegated_desktop_uses_early_capture_and_restricts_scope() {
 }
 
 #[test]
-fn child_inherits_parent_plan_and_has_one_authorized_recovery() {
+fn child_inherits_parent_plan_and_captures_without_reprompt() {
     let f = Fixture::new();
     let parent = "00000000-0000-7000-8000-000000000011";
     let child = "00000000-0000-7000-8000-000000000012";
@@ -395,18 +395,16 @@ fn child_inherits_parent_plan_and_has_one_authorized_recovery() {
     );
     f.timeline(&parent_path, parent_work, "default", None);
     f.native_timeline(&child_path, child_work, "default", parent_work, parent_work);
-    let response = f.hook("SubagentStop", parent, child_work, stop(false));
-    assert_eq!(response["decision"], "block");
+    f.hook(
+        "UserPromptSubmit",
+        parent,
+        parent_work,
+        json!({"transcript_path":parent_path}),
+    );
+    let start = f.hook("UserPromptSubmit", parent, child_work, prompt);
+    f.stage(token(context(&start)), &batch("Subagent lavender"));
     assert_eq!(
         f.hook("SubagentStop", parent, child_work, stop(false)),
-        json!({})
-    );
-    f.stage(
-        token(response["reason"].as_str().unwrap()),
-        &batch("Subagent lavender"),
-    );
-    assert_eq!(
-        f.hook("SubagentStop", parent, child_work, stop(true)),
         json!({})
     );
     assert_eq!(f.read("lavender").as_array().unwrap().len(), 1);
@@ -855,7 +853,13 @@ fn sandboxed_stage_is_validated_then_accepted_only_by_the_exact_authorized_hook_
         .split_once("отдельную буквальную команду ")
         .unwrap()
         .1
-        .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        .split_once(" --json 'JSON'")
+        .or_else(|| {
+            text.split_once("отдельную буквальную команду ")
+                .unwrap()
+                .1
+                .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        })
         .unwrap()
         .0;
     let file = f.cwd.join("stage.json");
@@ -935,6 +939,66 @@ fn sandboxed_stage_is_validated_then_accepted_only_by_the_exact_authorized_hook_
 }
 
 #[test]
+fn inline_stage_accepts_only_its_exact_tool_command() {
+    let f = Fixture::new();
+    let start = f.start("inline", "Remember the verified rule.");
+    let text = context(&start);
+    let grant = token(text);
+    let prefix = text
+        .split_once("отдельную буквальную команду ")
+        .unwrap()
+        .1
+        .split_once(" --json 'JSON'")
+        .or_else(|| {
+            text.split_once("отдельную буквальную команду ")
+                .unwrap()
+                .1
+                .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        })
+        .unwrap()
+        .0;
+    let mut request = batch("Правило topaz");
+    request["operations"][0]["candidate"]["body"] = json!("Use the client's exact test decision.");
+    let raw = request.to_string();
+    let lock = f
+        .state
+        .join("codex-turn-locks")
+        .join(format!("{}.lock", &grant[..2]));
+    let original = fs::metadata(&lock).unwrap().permissions();
+    let mut readonly = original.clone();
+    readonly.set_readonly(true);
+    fs::set_permissions(&lock, readonly).unwrap();
+    let receipt = f.call(&["codex", "stage", "--turn", grant, "--json", &raw], None);
+    assert_eq!(receipt["fmem_stage"]["json"], raw);
+    let quoted = if cfg!(windows) {
+        raw.replace('\'', "''")
+    } else {
+        raw.replace('\'', "'\\''")
+    };
+    let cmd = format!("{prefix} --json '{quoted}'");
+    let notify = |command: &str| {
+        f.hook(
+            "PostToolUse",
+            "session",
+            "inline",
+            json!({
+                "tool_name":"Bash","tool_use_id":"tool","exit_code":0,
+                "tool_input":{"command":command},"tool_response":receipt.to_string()
+            }),
+        )
+    };
+    assert_eq!(notify(&format!("{cmd}; true")), json!({}));
+    assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 0);
+    fs::set_permissions(&lock, original).unwrap();
+    assert_eq!(notify(&cmd), json!({}));
+    assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 1);
+    assert_eq!(f.read("topaz"), json!([]));
+    assert_eq!(f.stop("inline", false), json!({}));
+    assert_eq!(f.read("topaz").as_array().unwrap().len(), 1);
+    assert!(f.cwd.read_dir().unwrap().next().is_none());
+}
+
+#[test]
 fn desktop_root_retains_capture_grant_after_receiving_a_worker_result() {
     for already_staged in [true, false] {
         let f = Fixture::new();
@@ -977,21 +1041,135 @@ fn desktop_root_retains_capture_grant_after_receiving_a_worker_result() {
             "transcript_path":path,"stop_hook_active":active,"last_assistant_message":"Completed."
         }))
         };
-        if already_staged {
-            assert_eq!(stop(false), json!({}));
-        } else {
-            let recovery = stop(false);
-            assert_eq!(recovery["decision"], "block");
-            let reason = recovery["reason"].as_str().unwrap();
-            assert_eq!(token(reason), grant);
-            assert!(reason.contains("scope=shared"));
-            assert_eq!(stop(false), json!({}));
-            f.stage(grant, &request);
-            assert_eq!(stop(true), json!({}));
-        }
-        assert_eq!(f.call(&["codex", "diagnostics"], None)["phase"], "applied");
-        assert_eq!(f.read("cobalt").as_array().unwrap().len(), 1);
         assert_eq!(stop(false), json!({}));
-        assert_eq!(f.read("cobalt").as_array().unwrap().len(), 1);
+        assert_eq!(
+            f.call(&["codex", "diagnostics"], None)["phase"],
+            if already_staged { "applied" } else { "skipped" }
+        );
+        assert_eq!(
+            f.read("cobalt").as_array().unwrap().len(),
+            if already_staged { 1 } else { 0 }
+        );
+        assert_eq!(stop(true), json!({}));
+        assert_eq!(
+            f.read("cobalt").as_array().unwrap().len(),
+            if already_staged { 1 } else { 0 }
+        );
     }
+}
+
+#[test]
+fn draft_is_not_recalled_and_correction_replaces_the_old_decision() {
+    let f = Fixture::new();
+    let start = f.start("preflight", "Set the amber retention policy");
+    f.stage(token(context(&start)), &batch("Amber retention"));
+    assert_eq!(f.stop("preflight", false), json!({}));
+    let old = f.read("amber")[0]["id"].as_str().unwrap().to_owned();
+
+    let start = f.start("draft", "Investigate an unconfirmed policy");
+    let mut draft = batch("Unconfirmed scarlet retention");
+    draft["operations"][0]["action"] = json!("draft");
+    f.stage(token(context(&start)), &draft);
+    assert_eq!(f.stop("draft", false), json!({}));
+    let store = fmem::memory::Store::new(f.state.clone()).unwrap();
+    let binding = store.bound(&f.cwd).unwrap().unwrap();
+    let inbox = store.inbox(&binding).unwrap();
+    assert_eq!(inbox.as_array().unwrap().len(), 1);
+    assert_eq!(inbox[0]["title"], "Unconfirmed scarlet retention");
+    assert_eq!(inbox[0]["source"], "Repository verification output");
+    assert_eq!(f.read("scarlet"), json!([]));
+    let probe = f.hook(
+        "UserPromptSubmit",
+        "fresh",
+        "read-draft",
+        json!({"permission_mode":"plan","prompt":"scarlet"}),
+    );
+    assert!(!context(&probe).contains("scarlet"));
+
+    let start = f.start("correct", "Replace the amber retention decision");
+    let mut corrected = batch("Amber retention updated");
+    corrected["operations"][0]["candidate"]["kind"] = json!("correction");
+    corrected["operations"][0]["candidate"]["body"] =
+        json!("Retain amber reports for nine days.\n\nThis policy replaces the trial.");
+    corrected["operations"][0]["candidate"]["supersedes"] = json!(old);
+    f.stage(token(context(&start)), &corrected);
+    assert_eq!(f.stop("correct", false), json!({}));
+    let records = f.read("amber");
+    assert_eq!(records.as_array().unwrap().len(), 1);
+    assert_ne!(records[0]["id"], old);
+    let probe = f.hook(
+        "UserPromptSubmit",
+        "fresh",
+        "read-correction",
+        json!({"permission_mode":"plan","prompt":"amber retention"}),
+    );
+    let recalled = context(&probe);
+    assert!(recalled.contains("Retain amber reports for nine days"));
+    assert!(!recalled.contains("This policy replaces the trial"));
+    assert!(!recalled.contains(&old));
+}
+
+#[test]
+fn incidental_overlap_does_not_inject_a_project_decision() {
+    let f = Fixture::new();
+    let start = f.start("capture", "Remember the archive validation");
+    let mut decision = batch("Archive validation");
+    decision["operations"][0]["candidate"]["body"] =
+        json!("Validate the release archive before uploading it.");
+    f.stage(token(context(&start)), &decision);
+    assert_eq!(f.stop("capture", false), json!({}));
+    let plan = |turn, prompt| {
+        f.hook(
+            "UserPromptSubmit",
+            "fresh",
+            turn,
+            json!({"permission_mode":"plan","prompt":prompt}),
+        )
+    };
+    assert!(
+        context(&plan("relevant", "Which archive validation is required?"))
+            .contains("Archive validation")
+    );
+    assert!(!context(&plan(
+        "irrelevant",
+        "What is the syntax for uploading a diagram?"
+    ))
+    .contains("Archive validation"));
+    assert_eq!(f.read("uploading").as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn direct_file_work_keeps_recall_but_omits_capture_unless_asked_to_save() {
+    let f = Fixture::new();
+    fs::write(f.cwd.join("README.md"), "# Role\n").unwrap();
+    fs::create_dir(f.cwd.join("config")).unwrap();
+    fs::write(f.cwd.join("config/local.json"), r#"{"connections":4}"#).unwrap();
+    fs::create_dir(f.cwd.join("ci")).unwrap();
+    fs::write(f.cwd.join("ci/runtime.toml"), "python = \"3.12.9\"\n").unwrap();
+
+    for (id, prompt) in [
+        (
+            "read",
+            "Найди в README команду запуска. Ответь только командой.",
+        ),
+        ("edit", "В config/local.json измени connections на 12."),
+    ] {
+        let output = f.start(id, prompt);
+        assert_eq!(output, json!({}));
+        assert_eq!(f.stop(id, false), json!({}));
+    }
+
+    let start = f.start("capture", "Запомни решение Atlas для config/local.json.");
+    let mut request = batch("Лимит Atlas");
+    request["operations"][0]["candidate"]["body"] = json!("Для Atlas согласован лимит 24.");
+    f.stage(token(context(&start)), &request);
+    assert_eq!(f.stop("capture", false), json!({}));
+    let answer = f.start(
+        "recall",
+        "В config/local.json проставь согласованный лимит Atlas.",
+    );
+    let output = context(&answer);
+    assert!(output.contains("Для Atlas согласован лимит 24."));
+    assert!(!output.contains("codex stage"));
+    assert_eq!(f.stop("recall", false), json!({}));
 }

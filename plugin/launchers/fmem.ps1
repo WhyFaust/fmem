@@ -40,14 +40,14 @@ function Install-Runtime {
         $sums = [IO.Path]::Combine($staging, 'SHA256SUMS')
         $archive = [IO.Path]::Combine($staging, $asset)
         $temporary = [IO.Path]::Combine($staging, 'fmem.exe')
-        $transfer = @('--proto', '=https', '--proto-redir', '=https', '--fail', '--silent', '--show-error', '--location', '--connect-timeout', '4')
-        & $curl -q @transfer --max-time 4 --max-filesize 8192 "$release/SHA256SUMS" --output $sums
+        $transfer = @('--proto', '=https', '--proto-redir', '=https', '--fail', '--silent', '--show-error', '--location', '--connect-timeout', '8', '--speed-limit', '1024', '--speed-time', '12')
+        & $curl -q @transfer --max-time 20 --max-filesize 8192 "$release/SHA256SUMS" --output $sums
         if ($LASTEXITCODE -ne 0) { throw 'fmem: checksum download failed' }
         $pattern = '\A([0-9a-f]{64})  ' + [regex]::Escape($asset) + '\z'
         $lines = @([IO.File]::ReadAllLines($sums) | Where-Object { $_ -cmatch $pattern })
         if ($lines.Count -ne 1 -or $lines[0] -cnotmatch $pattern) { throw 'fmem: invalid archive checksum' }
         $expected = [regex]::Match($lines[0], $pattern).Groups[1].Value
-        & $curl -q @transfer --max-time 10 --max-filesize 67108864 "$release/$asset" --output $archive
+        & $curl -q @transfer --max-time 240 --max-filesize 67108864 "$release/$asset" --output $archive
         if ($LASTEXITCODE -ne 0 -or (Get-Sha256 $archive) -cne $expected) { throw 'fmem: archive checksum mismatch or download failed' }
 
         Add-Type -AssemblyName System.IO.Compression.FileSystem

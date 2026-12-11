@@ -36,11 +36,11 @@ install_runtime() (
     trap 'exit 1' HUP INT TERM
     archive=fmem-$target.zip
     url=https://github.com/WhyFaust/fmem/releases/download/v$version
-    set -- --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 4
-    curl -q "$@" --max-time 4 --max-filesize 8192 "$url/SHA256SUMS" --output "$staging/sums"
+    set -- --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 8 --speed-limit 1024 --speed-time 12
+    curl -q "$@" --max-time 20 --max-filesize 8192 "$url/SHA256SUMS" --output "$staging/sums"
     expected=$(LC_ALL=C awk -v asset="$archive" '$2 == asset && NF == 2 { count++; print $1 } END { if (count != 1) exit 1 }' "$staging/sums")
     printf '%s\n' "$expected" | LC_ALL=C command -p grep -Eq '^[0-9a-f]{64}$'
-    curl -q "$@" --max-time 10 --max-filesize 67108864 "$url/$archive" --output "$staging/archive.zip"
+    curl -q "$@" --max-time 240 --max-filesize 67108864 "$url/$archive" --output "$staging/archive.zip"
     if command -v sha256sum >/dev/null 2>&1; then
         actual=$(sha256sum < "$staging/archive.zip")
     else
