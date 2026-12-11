@@ -51,8 +51,8 @@ class Handler(hooks.ResponsesHandler):
             with self.server.lock:
                 index = len(self.server.requests[depth])
                 self.server.requests[depth].append(request)
-            maximum = 2 if depth == 2 else 4
-            hooks.require(index < maximum, f"Агент глубины {depth} превысил одну попытку восстановления")
+            maximum = 1 if depth == 2 else 3
+            hooks.require(index < maximum, f"Агент глубины {depth} получил лишний запрос")
             self.check_context(request, depth, index)
             if depth < 2 and index == 0:
                 item = self.function(request, "spawn_agent", {
@@ -200,8 +200,8 @@ def check(binary: Path, codex: Path, root: Path) -> None:
             provider.shutdown()
             serving.join(timeout=5)
         hooks.require(not provider.errors, f"Ошибки локального провайдера: {provider.errors}")
-        hooks.require([len(requests) for requests in provider.requests] == [4, 4, 2],
-                      "Не подтверждены отдельные ходы root, child и grandchild с одной попыткой восстановления")
+        hooks.require([len(requests) for requests in provider.requests] == [3, 3, 1],
+                      "Не подтверждены отдельные ходы root, child и grandchild без повторного ответа")
         hooks.require(len(set(provider.grants.values())) == 3, "Разные агенты получили общий грант записи")
         threads = {0: thread, **provider.children}
         hooks.require(len(set(threads.values())) == 3, "Codex не создал двух отдельных дочерних агентов")
@@ -215,12 +215,12 @@ def check(binary: Path, codex: Path, root: Path) -> None:
                 hooks.require(len(starts) == 1 and starts[0]["status"] == "completed", "Не подтверждён native SubagentStart")
             stops = [run for run in runs if run["eventName"] == ("subagentStop" if depth else "stop")]
             feedback = [entry for run in stops for entry in run.get("entries", []) if hooks.STAGE.search(entry.get("text", ""))]
-            hooks.require([run["status"] for run in stops] == ["blocked", "completed"] and len(feedback) == 1,
-                          f"Агент глубины {depth} не получил ровно одно ограниченное восстановление")
+            hooks.require([run["status"] for run in stops] == ["completed"] and not feedback,
+                          f"Агент глубины {depth} получил лишнее продолжение Stop")
         assert_no_writes(state, vault)
         diagnostics = hooks.call(installed, ["codex", "diagnostics"], workspace, env)
         hooks.require(diagnostics["staged"] == diagnostics["pending"] == 0, "После завершения осталось необработанное staging")
-        print("Native root → child → grandchild: отдельные гранты, ограниченные права и одно восстановление; записей нет.")
+        print("Native root → child → grandchild: отдельные гранты, ограниченные права без повторного ответа и записей.")
 
 
 def main() -> int:

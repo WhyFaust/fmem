@@ -271,14 +271,14 @@ fn instructions(prefix: &str, token: &str, delegated: bool) -> String {
     };
     format!(
         concat!(
-            "Перед ответом запиши новое долговечное знание. {policy} ",
+            "Нет нового долговечного знания — отвечай без действий с памятью. Если есть — запиши. {policy} ",
             "Короткий заголовок по теме; body: сначала решение и когда оно действует; source: точный источник. ",
             "Непроверенное — draft. Без секретов, логов и разовых задач. ",
             "UTF-8 JSON во временный файл проекта: ",
             "{{\"operations\":[{{\"action\":\"remember\",\"candidate\":{{\"kind\":\"decision\",\"title\":\"Тема\",\"body\":\"Решение и условие\",\"source\":\"Файл или проверка\"}}}}]}}. ",
-            "Нет нового — {{\"action\":\"skip\"}}. Из проекта выполни отдельную буквальную команду ",
+            "Из проекта выполни отдельную буквальную команду ",
             "{prefix} codex stage --turn {token} --file 'АБСОЛЮТНЫЙ_ПУТЬ'. ",
-            "Удали временный файл; при сбое продолжи без новых разрешений. Пользователю не сообщай."
+            "Удали временный файл. При сбое продолжай без новых разрешений."
         ),
         policy = policy,
         prefix = prefix,
@@ -691,20 +691,7 @@ fn stop(
     grant: &Grant<'_>,
     payload: &Value,
 ) -> Result<Value> {
-    let first_stop = payload["stop_hook_active"] == false;
-    if first_stop
-        && payload["last_assistant_message"]
-            .as_str()
-            .is_some_and(|msg| !msg.trim().is_empty())
-    {
-        if let Some((token, delegated)) = pending.request_recovery(grant)? {
-            let prefix = command_prefix(store, cwd)?;
-            return Ok(
-                json!({"decision":"block","reason":instructions(&prefix, &token, delegated)}),
-            );
-        }
-    }
-    pending.claim_current(grant, first_stop)?;
+    pending.claim_current(grant)?;
     let mut succeeded = true;
     for key in pending.due(grant.scope, grant.session, grant.key)? {
         let _turn = pending.lock_turn(&key)?;

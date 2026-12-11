@@ -262,7 +262,7 @@ fn ordinary_turn_stages_once_recalls_then_skips_quietly() {
 }
 
 #[test]
-fn stop_recovery_is_once_and_stage_requires_source() {
+fn unstaged_turn_closes_without_reprompt_and_stage_requires_source() {
     let f = Fixture::new();
     let start = f.start("omitted", "Review the result");
     let input = batch("No evidence");
@@ -278,15 +278,15 @@ fn stop_recovery_is_once_and_stage_requires_source() {
         )
         .status
         .success());
-    let retry = f.stop("omitted", false);
-    assert_eq!(retry["decision"], "block");
-    assert_eq!(
-        token(retry["reason"].as_str().unwrap()),
-        token(context(&start))
-    );
     assert_eq!(f.stop("omitted", false), json!({}));
+    assert!(!f
+        .run(
+            &["codex", "stage", "--turn", token(context(&start))],
+            Some(&input)
+        )
+        .status
+        .success());
     assert_eq!(f.stop("omitted", true), json!({}));
-    assert_eq!(f.stop("omitted", false), json!({}));
     assert_eq!(f.read("evidence"), json!([]));
 }
 
@@ -367,7 +367,7 @@ fn delegated_desktop_uses_early_capture_and_restricts_scope() {
 }
 
 #[test]
-fn child_inherits_parent_plan_and_has_one_authorized_recovery() {
+fn child_inherits_parent_plan_and_captures_without_reprompt() {
     let f = Fixture::new();
     let parent = "00000000-0000-7000-8000-000000000011";
     let child = "00000000-0000-7000-8000-000000000012";
@@ -395,18 +395,16 @@ fn child_inherits_parent_plan_and_has_one_authorized_recovery() {
     );
     f.timeline(&parent_path, parent_work, "default", None);
     f.native_timeline(&child_path, child_work, "default", parent_work, parent_work);
-    let response = f.hook("SubagentStop", parent, child_work, stop(false));
-    assert_eq!(response["decision"], "block");
+    f.hook(
+        "UserPromptSubmit",
+        parent,
+        parent_work,
+        json!({"transcript_path":parent_path}),
+    );
+    let start = f.hook("UserPromptSubmit", parent, child_work, prompt);
+    f.stage(token(context(&start)), &batch("Subagent lavender"));
     assert_eq!(
         f.hook("SubagentStop", parent, child_work, stop(false)),
-        json!({})
-    );
-    f.stage(
-        token(response["reason"].as_str().unwrap()),
-        &batch("Subagent lavender"),
-    );
-    assert_eq!(
-        f.hook("SubagentStop", parent, child_work, stop(true)),
         json!({})
     );
     assert_eq!(f.read("lavender").as_array().unwrap().len(), 1);
@@ -977,22 +975,20 @@ fn desktop_root_retains_capture_grant_after_receiving_a_worker_result() {
             "transcript_path":path,"stop_hook_active":active,"last_assistant_message":"Completed."
         }))
         };
-        if already_staged {
-            assert_eq!(stop(false), json!({}));
-        } else {
-            let recovery = stop(false);
-            assert_eq!(recovery["decision"], "block");
-            let reason = recovery["reason"].as_str().unwrap();
-            assert_eq!(token(reason), grant);
-            assert!(reason.contains("scope=shared"));
-            assert_eq!(stop(false), json!({}));
-            f.stage(grant, &request);
-            assert_eq!(stop(true), json!({}));
-        }
-        assert_eq!(f.call(&["codex", "diagnostics"], None)["phase"], "applied");
-        assert_eq!(f.read("cobalt").as_array().unwrap().len(), 1);
         assert_eq!(stop(false), json!({}));
-        assert_eq!(f.read("cobalt").as_array().unwrap().len(), 1);
+        assert_eq!(
+            f.call(&["codex", "diagnostics"], None)["phase"],
+            if already_staged { "applied" } else { "skipped" }
+        );
+        assert_eq!(
+            f.read("cobalt").as_array().unwrap().len(),
+            if already_staged { 1 } else { 0 }
+        );
+        assert_eq!(stop(true), json!({}));
+        assert_eq!(
+            f.read("cobalt").as_array().unwrap().len(),
+            if already_staged { 1 } else { 0 }
+        );
     }
 }
 

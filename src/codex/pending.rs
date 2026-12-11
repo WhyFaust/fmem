@@ -403,49 +403,6 @@ impl Pending {
 
     pub fn issue(&self, grant: &Grant<'_>, generation: Option<String>) -> Result<String> {
         let _lock = self.lock_turn(grant.key)?;
-        self.capture(grant, generation, "capture")
-    }
-
-    pub fn request_recovery(&self, grant: &Grant<'_>) -> Result<Option<(String, bool)>> {
-        let key = grant.key;
-        let _lock = self.lock_turn(key)?;
-        let Some(nonce) = self.generation(key)? else {
-            return if grant.delegated && grant.verified {
-                self.capture(grant, None, "review")
-                    .map(|token| Some((token, grant.delegated)))
-            } else {
-                Ok(None)
-            };
-        };
-        if !self.current(key, &nonce)? {
-            return Ok(None);
-        }
-        let Some(conn) = self.connection(false, false)? else {
-            return Ok(None);
-        };
-        let delegated = conn
-            .query_row(
-                "UPDATE turns SET phase='review',verified=1 WHERE key=? AND nonce=?
-             AND scope=? AND session=? AND turn_id=? AND expires>=? AND phase='capture'
-             RETURNING delegated",
-                params![key, nonce, grant.scope, grant.session, grant.turn, now()],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(io::err)?;
-        if delegated.is_some() {
-            Self::phase(&conn, grant.scope, "review").map_err(io::err)?;
-        }
-        conn.execute_batch("COMMIT").map_err(io::err)?;
-        Ok(delegated.map(|delegated| (format!("{key}.{nonce}"), delegated)))
-    }
-
-    fn capture(
-        &self,
-        grant: &Grant<'_>,
-        generation: Option<String>,
-        phase: &str,
-    ) -> Result<String> {
         let Grant {
             key,
             scope,
@@ -493,9 +450,9 @@ impl Pending {
              nonce=excluded.nonce,scope=excluded.scope,session=excluded.session,turn_id=excluded.turn_id,
              expires=excluded.expires,delegated=excluded.delegated,verified=excluded.verified,
              phase=excluded.phase,action=NULL,attempted=0",
-            params![key,nonce,scope,session,turn,now()+3600,delegated,verified,phase],
+            params![key,nonce,scope,session,turn,now()+3600,delegated,verified,"capture"],
         ).map_err(io::err)?;
-        Self::phase(&conn, scope, phase).map_err(io::err)?;
+        Self::phase(&conn, scope, "capture").map_err(io::err)?;
         conn.execute_batch("COMMIT").map_err(io::err)?;
         Ok(format!("{key}.{nonce}"))
     }
@@ -641,7 +598,7 @@ impl Pending {
         })
     }
 
-    pub fn claim_current(&self, grant: &Grant<'_>, first_stop: bool) -> Result<()> {
+    pub fn claim_current(&self, grant: &Grant<'_>) -> Result<()> {
         let _lock = self.lock_turn(grant.key)?;
         let Some(nonce) = self.generation(grant.key)? else {
             return Ok(());
@@ -670,8 +627,7 @@ impl Pending {
             .map_err(io::err)?;
         let next = match phase.as_deref() {
             Some("stage") => Some(("pending", "pending")),
-            Some("capture") => Some(("closed", "skipped")),
-            Some("review") if !first_stop => Some(("closed", "skipped")),
+            Some("capture" | "review") => Some(("closed", "skipped")),
             _ => None,
         };
         if let Some((phase, observed)) = next {

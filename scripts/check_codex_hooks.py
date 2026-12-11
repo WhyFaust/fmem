@@ -528,14 +528,10 @@ def assert_final(turn: Turn) -> None:
             "Служебный вывод попал в ответы или отсутствует итоговый ответ")
 
 
-def assert_recovery(turn: Turn) -> None:
+def assert_quiet_stop(turn: Turn) -> None:
     stops = hook_runs(turn, "stop")
-    recovery = [
-        item for hook in stops for item in hook.get("entries", [])
-        if isinstance(item["text"], str) and STAGE.search(item["text"])
-    ]
-    require(len(stops) == 2 and len(recovery) == 1,
-            f"Ожидались два Stop и ровно одно внутреннее восстановление: {[hook['status'] for hook in stops]}")
+    require([hook["status"] for hook in stops] == ["completed"],
+            f"Stop не должен запрашивать повторный ответ: {[hook['status'] for hook in stops]}")
 
 
 def assert_staged(turn: Turn, scenario: Scenario) -> None:
@@ -615,13 +611,13 @@ def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
                 require(outbox(state) == before, "Ход в Plan изменил журнал записей")
                 print("Plan: recall передан, новых операций нет", flush=True)
 
-                ignored = Scenario(("final", "final"), {})
+                ignored = Scenario(("final",), {})
                 turn = run_turn(server, provider, ignored, workspace)
                 assert_context(turn, ignored, seed_id, stage=True)
-                assert_recovery(turn)
+                assert_quiet_stop(turn)
                 assert_final(turn)
                 require(outbox(state) == before, "Несохранённый ход изменил журнал")
-                print("Stop: забытая запись получила одну попытку восстановления", flush=True)
+                print("Stop: обычное чтение завершилось одним ответом без записи", flush=True)
 
                 normal_title = "Политика андеррайтинга"
                 normal = Scenario(("stage", "final"), staged_candidate(normal_title))
@@ -635,17 +631,6 @@ def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
                 print("Stop: auto staging применён один раз", flush=True)
 
                 before = outbox(state)
-                restored_title = "Проверка статуса отчёта"
-                restored = Scenario(("final", "stage", "final"), staged_candidate(restored_title))
-                turn = run_turn(server, provider, restored, workspace)
-                assert_context(turn, restored, seed_id, stage=True)
-                assert_staged(turn, restored)
-                assert_recovery(turn)
-                assert_final(turn)
-                assert_applied(before, state, records, restored_title, turn)
-                print("Stop: staging из внутреннего восстановления применён один раз", flush=True)
-
-                before = outbox(state)
                 cancelled_title = "Отмена перед завершением"
                 cancelled = Scenario(("stage", "wait"), staged_candidate(cancelled_title))
                 turn = run_turn(server, provider, cancelled, workspace, interrupted=True)
@@ -653,9 +638,9 @@ def check(binary: Path, codex: Path, root: Path, *, git: bool = False) -> None:
                 assert_staged(turn, cancelled)
                 require(bool(hook_runs(turn, "interrupt")), "App-server не запустил Interrupt fmem")
                 require(outbox(state) == before, "Interrupt применил staged операцию")
-                skipped = Scenario(("stage", "final"), {"action": "skip"})
+                skipped = Scenario(("final",), {})
                 after = run_turn(server, provider, skipped, workspace, thread=turn.thread)
-                assert_staged(after, skipped)
+                assert_quiet_stop(after)
                 assert_final(after)
                 require(outbox(state) == before, "Обычный Stop применил отменённую запись")
                 print("Interrupt: staged запись отменена и не воспроизводится", flush=True)
