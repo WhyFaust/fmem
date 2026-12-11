@@ -265,9 +265,9 @@ fn command_prefix(store: &Store, cwd: &Path) -> Result<String> {
 
 fn instructions(prefix: &str, token: &str, delegated: bool) -> String {
     let policy = if delegated {
-        "Только новое решение проекта."
+        "Сохраняй только новое решение проекта с проверяемым источником."
     } else {
-        "Решения, поправки и предпочтения. scope=shared только для явно общего предпочтения; approve/forget только по просьбе."
+        "Решения, поправки и предпочтения. scope=shared используй только для явно общего предпочтения; approve/forget только по просьбе."
     };
     format!(
         concat!(
