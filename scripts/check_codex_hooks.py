@@ -25,12 +25,12 @@ MODEL = "gpt-5.4"
 PLUGIN = "fmem@fmem"
 FINAL = "Отчёты о прогонах прикладываем к задаче."
 SEED = "Артефакты прогонов"
-STAGE_FILE = "АБСОЛЮТНЫЙ_ПУТЬ"
+STAGE_DATA = "JSON"
 GRANT = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{32}")
 QUOTED = r"'(?:[^'\r\n]|'\\'')+'"
 STAGE = re.compile(
     rf"({QUOTED} --state-dir {QUOTED} --project-dir {QUOTED} "
-    rf"codex stage --turn {GRANT.pattern} --file {QUOTED})"
+    rf"codex stage --turn {GRANT.pattern} --json {QUOTED})"
 )
 EXPECTED_HOOKS = {"sessionStart", "userPromptSubmit", "subagentStart", "postToolUse", "stop", "subagentStop", "interrupt"}
 
@@ -44,7 +44,7 @@ def encode(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def literal(value: Path) -> str:
+def literal(value: str | Path) -> str:
     return "'" + str(value).replace("'", "'\\''") + "'"
 
 
@@ -82,7 +82,6 @@ class Scenario:
     errors: list[str] = field(default_factory=list)
     waiting: threading.Event = field(default_factory=threading.Event)
     release: threading.Event = field(default_factory=threading.Event)
-    stage_file: Path | None = None
     staged_stdout: str | None = None
     initial_outbox: dict[str, tuple[str, str, int]] = field(default_factory=dict)
 
@@ -144,13 +143,12 @@ class ResponsesHandler(BaseHTTPRequestHandler):
             "--turn",
         ]
         require(command[:-3] == expected and GRANT.fullmatch(command[-3]) is not None
-                and command[-2:] == ["--file", STAGE_FILE],
+                and command[-2:] == ["--json", STAGE_DATA],
                 "Хук передал неверный путь runtime или грант")
         tools = self.tools(request)
         name = next((name for name in ("exec_command", "shell_command", "shell") if name in tools), None)
         require(name is not None, f"Codex не предложил провайдеру командный инструмент: {list(tools)}")
-        assert scenario.stage_file is not None
-        shell = commands[-1].removesuffix(literal(Path(STAGE_FILE))) + literal(scenario.stage_file)
+        shell = commands[-1].removesuffix(literal(STAGE_DATA)) + literal(encode(scenario.payload))
         namespace, tool = tools[name]
         parameters = tool["parameters"]["properties"]
         args = {"cmd" if "cmd" in parameters else "command": shell}
@@ -191,16 +189,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
                 except json.JSONDecodeError:
                     continue
                 stage = receipt.get("fmem_stage", {})
-                if receipt.get("validated") is True and stage.get("file") == str(scenario.stage_file):
-                    canonical = stage["request"]
-                    if "operations" in scenario.payload:
-                        item = canonical["operations"][0]
-                        expected = scenario.payload["operations"][0]
-                        require(item["operation_id"].startswith("codex:")
-                                and {key: item[key] for key in expected} == expected,
-                                "Квитанция staging изменила UTF-8 запрос")
-                    else:
-                        require(canonical == scenario.payload, "Неверная квитанция skip")
+                if receipt.get("validated") is True and stage.get("json") == encode(scenario.payload):
                     scenario.staged_stdout = line
                     break
         require(scenario.staged_stdout is not None,
@@ -209,8 +198,7 @@ class ResponsesHandler(BaseHTTPRequestHandler):
         require(observed.get("phase") == "stage" and observed.get("staged") == 1,
                 f"PostToolUse не принял staging до Stop: {observed}")
         require(outbox(self.server.state) == scenario.initial_outbox, "Staging применил операцию до Stop")
-        assert scenario.stage_file is not None
-        scenario.stage_file.unlink()
+        require(not list(self.server.workspace.glob("*.json")), "Staging создал временный файл")
 
     @staticmethod
     def final() -> dict:
@@ -442,9 +430,6 @@ def run_turn(server: AppServer, provider: ResponsesProvider, scenario: Scenario,
              prompt: str = "Артефакты прогонов: уточни, куда прикладывать результаты проверки.") -> Turn:
     provider.scenario = scenario
     scenario.initial_outbox = outbox(provider.state)
-    if "stage" in scenario.steps:
-        scenario.stage_file = workspace / f"память {uuid4().hex}.json"
-        scenario.stage_file.write_text(encode(scenario.payload), encoding="utf-8")
     deadline = time.monotonic() + 45
     if thread is None:
         started = server.request("thread/start", {

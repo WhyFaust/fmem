@@ -853,7 +853,13 @@ fn sandboxed_stage_is_validated_then_accepted_only_by_the_exact_authorized_hook_
         .split_once("отдельную буквальную команду ")
         .unwrap()
         .1
-        .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        .split_once(" --json 'JSON'")
+        .or_else(|| {
+            text.split_once("отдельную буквальную команду ")
+                .unwrap()
+                .1
+                .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        })
         .unwrap()
         .0;
     let file = f.cwd.join("stage.json");
@@ -930,6 +936,73 @@ fn sandboxed_stage_is_validated_then_accepted_only_by_the_exact_authorized_hook_
     assert_eq!(f.read("peridot"), json!([]));
     assert_eq!(f.stop("sandbox", false), json!({}));
     assert_eq!(f.read("peridot").as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn inline_stage_accepts_only_its_exact_tool_command() {
+    let f = Fixture::new();
+    let start = f.start("inline", "Remember the verified rule.");
+    let text = context(&start);
+    let grant = token(text);
+    let prefix = text
+        .split_once("отдельную буквальную команду ")
+        .unwrap()
+        .1
+        .split_once(" --json 'JSON'")
+        .or_else(|| {
+            text.split_once("отдельную буквальную команду ")
+                .unwrap()
+                .1
+                .split_once(" --file 'АБСОЛЮТНЫЙ_ПУТЬ'")
+        })
+        .unwrap()
+        .0;
+    let mut request = batch("Правило topaz");
+    request["operations"][0]["candidate"]["body"] = json!("Use the client's exact test decision.");
+    let raw = request.to_string();
+    let lock = f
+        .state
+        .join("codex-turn-locks")
+        .join(format!("{}.lock", &grant[..2]));
+    let mut permissions = fs::metadata(&lock).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&lock, permissions).unwrap();
+    let receipt = f.call(&["codex", "stage", "--turn", grant, "--json", &raw], None);
+    assert_eq!(receipt["fmem_stage"]["json"], raw);
+    let quoted = if cfg!(windows) {
+        raw.replace('\'', "''")
+    } else {
+        raw.replace('\'', "'\\''")
+    };
+    let cmd = format!("{prefix} --json '{quoted}'");
+    let notify = |command: &str| {
+        f.hook(
+            "PostToolUse",
+            "session",
+            "inline",
+            json!({
+                "tool_name":"Bash","tool_use_id":"tool","exit_code":0,
+                "tool_input":{"command":command},"tool_response":receipt.to_string()
+            }),
+        )
+    };
+    assert_eq!(notify(&format!("{cmd}; true")), json!({}));
+    assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 0);
+    let mut permissions = fs::metadata(&lock).unwrap().permissions();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        permissions.set_mode(0o600);
+    }
+    #[cfg(windows)]
+    permissions.set_readonly(false);
+    fs::set_permissions(&lock, permissions).unwrap();
+    assert_eq!(notify(&cmd), json!({}));
+    assert_eq!(f.call(&["codex", "diagnostics"], None)["staged"], 1);
+    assert_eq!(f.read("topaz"), json!([]));
+    assert_eq!(f.stop("inline", false), json!({}));
+    assert_eq!(f.read("topaz").as_array().unwrap().len(), 1);
+    assert!(f.cwd.read_dir().unwrap().next().is_none());
 }
 
 #[test]

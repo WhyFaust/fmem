@@ -18,6 +18,7 @@ use std::{
 
 const HOOK_INPUT_LIMIT: usize = 2_097_152;
 const STAGE_INPUT_LIMIT: usize = 20_000;
+const STAGE_INLINE_LIMIT: usize = 4_096;
 const STAGE_OPERATIONS_LIMIT: usize = 8;
 const STOP_RETRY_LIMIT: usize = 1;
 
@@ -34,6 +35,8 @@ pub enum Command {
         turn: String,
         #[arg(long)]
         file: Option<PathBuf>,
+        #[arg(long, conflicts_with = "file")]
+        json: Option<String>,
     },
     Install {
         #[arg(long)]
@@ -128,20 +131,29 @@ pub fn run(
             })();
             Ok(result.unwrap_or_else(|_| json!({})))
         }
-        Command::Stage { turn, file } if !read_only => {
+        Command::Stage { turn, file, json } if !read_only => {
             let cwd = io::absolute(cwd)?;
             if !io::same_directory(&std::env::current_dir().map_err(io::err)?, &cwd) {
                 return Err("Run Codex staging from the authorized project directory".into());
             }
             let store = Store::new(super::state_dir(state_dir)?)?;
-            let deferred = file
-                .as_deref()
-                .filter(|path| stage_file(path, &cwd).unwrap_or(false));
-            let value = match file.as_deref() {
-                Some(path) => read_json(File::open(path).map_err(io::err)?, STAGE_INPUT_LIMIT)?,
-                None => read_json(std::io::stdin().lock(), STAGE_INPUT_LIMIT)?,
+            let (value, input) = match (file.as_deref(), json.as_deref()) {
+                (Some(path), None) => (
+                    read_json(File::open(path).map_err(io::err)?, STAGE_INPUT_LIMIT)?,
+                    if stage_file(path, &cwd).unwrap_or(false) {
+                        CaptureInput::File(path)
+                    } else {
+                        CaptureInput::Stdin
+                    },
+                ),
+                (None, Some(raw)) => (inline_json(raw)?, CaptureInput::Inline(raw)),
+                (None, None) => (
+                    read_json(std::io::stdin().lock(), STAGE_INPUT_LIMIT)?,
+                    CaptureInput::Stdin,
+                ),
+                (Some(_), Some(_)) => return Err("Use either --file or --json".into()),
             };
-            stage(&store, &cwd, &turn, &value, deferred)
+            stage(&store, &cwd, &turn, &value, input)
         }
         Command::Stage { .. } => Err("Codex staging is unavailable in read-only mode".into()),
         Command::Diagnostics => {
@@ -245,11 +257,15 @@ fn quote(path: &Path) -> Result<String> {
         .to_str()
         .filter(|s| !s.contains(['\r', '\n']))
         .ok_or("Invalid hook command path")?;
-    Ok(if cfg!(windows) {
+    Ok(shell_quote(value))
+}
+
+fn shell_quote(value: &str) -> String {
+    if cfg!(windows) {
         format!("'{}'", value.replace('\'', "''"))
     } else {
         format!("'{}'", value.replace('\'', "'\\''"))
-    })
+    }
 }
 
 fn command_prefix(store: &Store, cwd: &Path) -> Result<String> {
@@ -269,20 +285,22 @@ fn instructions(prefix: &str, token: &str, delegated: bool) -> String {
     } else {
         "Решения, поправки и предпочтения. scope=shared используй только для явно общего предпочтения; approve/forget только по просьбе."
     };
+    let syntax = if cfg!(windows) {
+        "--file 'АБСОЛЮТНЫЙ_ПУТЬ' (запиши туда JSON, затем удали файл)"
+    } else {
+        "--json 'JSON' (одна строка; более 4096 байт — --file с абсолютным путём)"
+    };
     format!(
         concat!(
-            "Нет нового долговечного знания — отвечай без действий с памятью. Если есть — запиши. {policy} ",
-            "Короткий заголовок по теме; body: сначала решение и когда оно действует; source: точный источник. ",
-            "Непроверенное — draft. Без секретов, логов и разовых задач. ",
-            "UTF-8 JSON во временный файл проекта: ",
-            "{{\"operations\":[{{\"action\":\"remember\",\"candidate\":{{\"kind\":\"decision\",\"title\":\"Тема\",\"body\":\"Решение и условие\",\"source\":\"Файл или проверка\"}}}}]}}. ",
-            "Из проекта выполни отдельную буквальную команду ",
-            "{prefix} codex stage --turn {token} --file 'АБСОЛЮТНЫЙ_ПУТЬ'. ",
-            "Удали временный файл. При сбое продолжай без новых разрешений."
+            "Память только для новых решений с источником. Иначе ничего не вызывай. {policy} ",
+            "Непроверенное — draft. Без секретов. Из проекта выполни отдельную буквальную команду ",
+            "{prefix} codex stage --turn {token} {syntax}. ",
+            "JSON: {{\"operations\":[{{\"action\":\"remember\",\"candidate\":{{\"kind\":\"decision\",\"title\":\"Тема\",\"body\":\"Решение\",\"source\":\"Источник\"}}}}]}}."
         ),
         policy = policy,
         prefix = prefix,
         token = token,
+        syntax = syntax,
     )
 }
 
@@ -538,12 +556,26 @@ fn stage_file(path: &Path, cwd: &Path) -> Result<bool> {
     Ok(path.is_absolute() && io::within(path, cwd) && io::file(path)?)
 }
 
+#[derive(Clone, Copy)]
+enum CaptureInput<'a> {
+    Stdin,
+    File(&'a Path),
+    Inline(&'a str),
+}
+
+fn inline_json(raw: &str) -> Result<Value> {
+    if raw.contains(['\r', '\n']) {
+        return Err("Use one line of JSON".into());
+    }
+    read_json(raw.as_bytes(), STAGE_INLINE_LIMIT)
+}
+
 fn stage(
     store: &Store,
     cwd: &Path,
     token: &str,
     value: &Value,
-    file: Option<&Path>,
+    input: CaptureInput<'_>,
 ) -> Result<Value> {
     let binding = store
         .bound(cwd)?
@@ -555,11 +587,22 @@ fn stage(
         .stage_role(token, &scope)?
         .ok_or("Invalid or expired Codex memory turn")?;
     let request = normalize_stage(value, key, delegated)?;
-    match pending.stage(token, &scope, &request, file.is_some())? {
+    match pending.stage(
+        token,
+        &scope,
+        &request,
+        !matches!(input, CaptureInput::Stdin),
+    )? {
         Stage::Accepted => Ok(json!({"staged":true})),
-        Stage::Deferred => {
-            Ok(json!({"validated":true,"fmem_stage":{"turn":token,"file":file,"request":request}}))
-        }
+        Stage::Deferred => match input {
+            CaptureInput::File(path) => Ok(json!({
+                "validated":true,"fmem_stage":{"turn":token,"file":path,"request":request}
+            })),
+            CaptureInput::Inline(raw) => {
+                Ok(json!({"validated":true,"fmem_stage":{"turn":token,"json":raw}}))
+            }
+            CaptureInput::Stdin => Err("Cannot defer unstaged stdin".into()),
+        },
         Stage::Conflict => {
             Err("A different memory request was already staged for this turn".into())
         }
@@ -580,7 +623,7 @@ fn deferred_receipt(payload: &Value) -> Option<Value> {
     let receipt = read_json(output.as_bytes(), STAGE_INPUT_LIMIT + 2048).ok()?;
     if receipt["validated"] != true
         || receipt.as_object()?.len() != 2
-        || receipt["fmem_stage"].as_object()?.len() != 3
+        || !matches!(receipt["fmem_stage"].as_object()?.len(), 2 | 3)
     {
         return None;
     }
@@ -600,21 +643,33 @@ fn accept_receipt(
     else {
         return Ok(());
     };
-    let Some(path) = receipt["file"].as_str().map(Path::new) else {
-        return Ok(());
+    let args = if let Some(raw) = receipt["json"].as_str() {
+        if receipt.as_object().is_none_or(|fields| fields.len() != 2)
+            || raw.contains(['\r', '\n'])
+            || raw.len() > STAGE_INLINE_LIMIT
+        {
+            return Ok(());
+        }
+        format!("--json {}", shell_quote(raw))
+    } else {
+        let Some(path) = receipt["file"].as_str().map(Path::new) else {
+            return Ok(());
+        };
+        if !stage_file(path, cwd)? {
+            return Ok(());
+        }
+        format!("--file {}", quote(path)?)
     };
     let command = format!(
-        "{} codex stage --turn {token} --file {}",
-        command_prefix(store, cwd)?,
-        quote(path)?
+        "{} codex stage --turn {token} {args}",
+        command_prefix(store, cwd)?
     );
-    if !stage_file(path, cwd)?
-        || payload["tool_input"]
-            .as_object()
-            .filter(|input| input.len() == 1)
-            .and_then(|input| input.get("command"))
-            .and_then(Value::as_str)
-            != Some(&command)
+    if payload["tool_input"]
+        .as_object()
+        .filter(|input| input.len() == 1)
+        .and_then(|input| input.get("command"))
+        .and_then(Value::as_str)
+        != Some(&command)
         || payload["tool_cwd"]
             .as_str()
             .is_some_and(|path| !io::same_directory(Path::new(path), cwd))
@@ -629,17 +684,23 @@ fn accept_receipt(
     let Some(delegated) = pending.stage_role(token, &scope)? else {
         return Ok(());
     };
-    let mut input = receipt["request"].clone();
-    if let Some(operations) = input.get_mut("operations").and_then(Value::as_array_mut) {
-        for operation in operations {
-            let fields = operation
-                .as_object_mut()
-                .ok_or("Invalid Codex memory receipt")?;
-            fields.remove("operation_id");
+    let raw_inline = receipt["json"].as_str();
+    let mut input = match raw_inline {
+        Some(raw) => inline_json(raw)?,
+        None => receipt["request"].clone(),
+    };
+    if raw_inline.is_none() {
+        if let Some(operations) = input.get_mut("operations").and_then(Value::as_array_mut) {
+            for operation in operations {
+                let fields = operation
+                    .as_object_mut()
+                    .ok_or("Invalid Codex memory receipt")?;
+                fields.remove("operation_id");
+            }
         }
     }
     let expected = normalize_stage(&input, key, delegated)?;
-    if expected == receipt["request"] {
+    if raw_inline.is_some() || expected == receipt["request"] {
         pending.stage(token, &scope, &expected, false)?;
     }
     Ok(())

@@ -102,7 +102,7 @@ class Handler(hooks.ResponsesHandler):
         expected = [str(self.server.binary), "--state-dir", str(self.server.state),
                     "--project-dir", str(self.server.workspace), "codex", "stage", "--turn"]
         hooks.require(parts[:-3] == expected and hooks.GRANT.fullmatch(parts[-3]) is not None
-                      and parts[-2:] == ["--file", hooks.STAGE_FILE], "Неверная буквальная команда staging")
+                      and parts[-2:] == ["--json", hooks.STAGE_DATA], "Неверная буквальная команда staging")
         grant = parts[-3]
         with self.server.lock:
             if index == 0:
